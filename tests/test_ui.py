@@ -124,3 +124,14 @@ def test_reload_after_file_changes(qapp, monkeypatch, tmp_path):
     assert window.tree.topLevelItemCount() == 3  # last good data is kept
     assert window.status_label.text().startswith("Reload failed")
     window.close()
+
+
+def test_landline_text(monkeypatch):
+    from phone_directory import config
+    from phone_directory.ui.card_dialog import landline_text
+
+    monkeypatch.setattr(config, "LANDLINE_PREFIX", "")
+    assert landline_text("5803") == "Ext. 5803"
+    assert landline_text("") == ""
+    monkeypatch.setattr(config, "LANDLINE_PREFIX", "+1 555 010 ")
+    assert landline_text("5803") == "+1 555 010 5803"

@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve **UHB Phone Directory**!
+Thanks for helping improve **Phone Directory**!
 
 ## Development setup
 

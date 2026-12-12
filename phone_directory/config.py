@@ -31,6 +31,7 @@ def _data_root() -> Path:
 RESOURCE_ROOT = _resource_root()
 ASSETS_DIR = RESOURCE_ROOT / "assets"
 ICONS_DIR = ASSETS_DIR / "icons"
+BRANDING_DIR = ASSETS_DIR / "branding"
 FONTS_DIR = ASSETS_DIR / "fonts"
 
 #: The Excel workbook used as the database. Override it with the
@@ -40,6 +41,14 @@ DATA_FILE = Path(
 )
 
 APP_FONT_FILE = FONTS_DIR / "cocon-next-arabic.ttf"
+
+#: Window/taskbar icon.
+APP_ICON_FILE = BRANDING_DIR / "icon.ico"
+
+#: Logo shown on the splash screen, in the main window header and on every
+#: business card. Replace ``assets/branding/logo.png`` with your organisation's
+#: logo, or point the ``PHONE_DIRECTORY_LOGO`` environment variable at another image.
+LOGO_FILE = Path(os.environ.get("PHONE_DIRECTORY_LOGO", BRANDING_DIR / "logo.png"))
 
 
 def icon(name: str) -> str:
@@ -64,11 +73,9 @@ class Colors:
     TOOLTIP = "#2c2c2c"
 
 
-#: Prefix prepended to the internal extension to form the full landline number.
-LANDLINE_PREFIX = "+966 13 720 "
+#: Prefix prepended to the internal extension to form the full landline number,
+#: e.g. ``"+1 555 010 "``. When empty, the card shows ``"Ext. 1234"`` instead.
+LANDLINE_PREFIX = ""
 
 #: Width of the side-docked main window, in pixels.
 WINDOW_WIDTH = 370
-
-#: Footer text shown at the bottom of the main window.
-FOOTER_TEXT = "E-Learning and Digital Transformation"

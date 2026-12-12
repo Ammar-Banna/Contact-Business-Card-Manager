@@ -8,7 +8,7 @@ Use the `PHONE_DIRECTORY_FILE` environment variable to load a different file.
 | Column | Required | Example | Shown as |
 |---|:---:|---|---|
 | `Name` | ✅ | `Aaron James Smith` | List and card title |
-| `Number` | ✅ | `8569` | Internal extension; the card shows `+966 13 720 8569` |
+| `Number` | ✅ | `8569` | Internal extension; the card shows `Ext. 8569` (or a full number, see below) |
 | `Email` | ✅ | `aaron.smith@company.com` | Click to send an e-mail |
 | `Phone` | — | `+966 54 918 2736` | Mobile; click to open a WhatsApp chat |
 | `Department` | — | `IT` | Coloured strip at the bottom of the card |
@@ -17,8 +17,8 @@ Use the `PHONE_DIRECTORY_FILE` environment variable to load a different file.
 - Spaces around header names are ignored (`"Department "` works).
 - Empty cells are shown as `N/A`; completely empty rows are skipped.
 - Extensions do **not** have to be unique.
-- The landline prefix (`+966 13 720 `) is set by `LANDLINE_PREFIX` in
-  `phone_directory/config.py`.
+- To show full landline numbers instead of `Ext. 8569`, set `LANDLINE_PREFIX`
+  in `phone_directory/config.py` (for example `"+1 555 010 "`).
 
 ## Editing while the app is running
 

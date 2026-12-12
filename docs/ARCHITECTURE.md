@@ -1,6 +1,6 @@
 # Architecture
 
-UHB Phone Directory is a small PyQt6 desktop app. The code is split so that
+Phone Directory is a small PyQt6 desktop app. The code is split so that
 **data logic has no Qt dependency** and the **UI layer only displays data**.
 
 ## Module map

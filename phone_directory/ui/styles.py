@@ -7,6 +7,8 @@ PROGRESS_BAR = f"""
     QProgressBar::chunk {{ background-color: {C.PRIMARY}; border-radius: 2px; }}
 """
 
+SPLASH_TITLE = f"color: {C.PRIMARY}; font-size: 24px; font-weight: bold; margin: 12px 0;"
+
 SPLASH_MESSAGE = f"color: {C.PRIMARY}; font-size: 14px; padding: 10px;"
 
 TITLE_BANNER = f"""

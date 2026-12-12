@@ -73,6 +73,15 @@ IMAGE_SCALE = 3
 EMPTY = "N/A"
 
 
+def landline_text(extension: str) -> str:
+    """Full landline number for *extension*, or ``"Ext. N"`` without a prefix."""
+    if not extension:
+        return ""
+    if config.LANDLINE_PREFIX:
+        return f"{config.LANDLINE_PREFIX}{extension}"
+    return f"Ext. {extension}"
+
+
 class ClickableLabel(QLabel):
     """A ``QLabel`` that emits ``clicked`` when pressed with the left button."""
 
@@ -257,9 +266,9 @@ class BusinessCardDialog(QDialog):
 
         white_area = int(self.card.height() * 0.8)
 
-        # University logo on the right of the white area.
-        logo = ImageWidget(config.icon("UHB_logo.png"), self.card)
-        logo_width = 12 * P
+        # Organisation logo on the right of the white area.
+        logo = ImageWidget(str(config.LOGO_FILE), self.card)
+        logo_width = 10 * P
         if logo.pixmap.isNull():
             logo_height = 4 * P
         else:
@@ -303,7 +312,7 @@ class BusinessCardDialog(QDialog):
             ("phone_icon.png", self.mobile, "Open a WhatsApp chat", self.open_whatsapp),
             (
                 "telephone_icon.png",
-                f"{config.LANDLINE_PREFIX}{extension}" if extension else "",
+                landline_text(extension),
                 None,
                 None,
             ),

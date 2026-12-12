@@ -1,18 +1,18 @@
 # Building a standalone executable
 
-The repository includes a PyInstaller recipe: `UHB Phone Directory.spec`.
+The repository includes a PyInstaller recipe: `phone_directory.spec`.
 
 ```bash
 pip install -r requirements.txt pyinstaller
-pyinstaller "UHB Phone Directory.spec"
+pyinstaller phone_directory.spec
 ```
 
-The app is created in `dist/UHB Phone Directory/`. **Copy the `data` folder
+The app is created in `dist/Phone Directory/`. **Copy the `data` folder
 next to the executable**:
 
 ```
-dist/UHB Phone Directory/
-├── UHB Phone Directory.exe
+dist/Phone Directory/
+├── Phone Directory.exe
 ├── _internal/            # Python runtime, Qt and assets (bundled)
 └── data/
     └── Phone directory.xlsx   ← users edit this file

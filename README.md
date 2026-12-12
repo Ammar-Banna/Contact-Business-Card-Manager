@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/icons/UHBE_logo.png" alt="University of Hafr Al Batin" width="320">
+<img src="assets/branding/logo.png" alt="Phone Directory logo" width="120">
 
-# UHB Phone Directory
+# Phone Directory
 
 **A fast desktop phone directory that turns every contact into a printable digital business card.**
 
@@ -10,6 +10,7 @@
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![PyQt6](https://img.shields.io/badge/GUI-PyQt6-41CD52?logo=qt&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
 [English](README.md) · [العربية](README.ar.md)
 
@@ -19,10 +20,10 @@
 
 ## ✨ Overview
 
-UHB Phone Directory docks to the side of the screen and lets staff find any
+Phone Directory docks to the side of the screen and lets your team find any
 colleague in a keystroke. The directory is a plain **Excel workbook**: anyone can
 update it, and the app **reloads automatically** when it is saved. Each contact
-opens as a branded **business card** that can be printed, exported as PDF or PNG,
+opens as a **business card** with your logo that can be printed, exported as PDF or PNG,
 copied or shared.
 
 <table>
@@ -38,7 +39,7 @@ copied or shared.
 | | Feature | Details |
 |---|---|---|
 | 🔎 | **Instant search** | Filter by name or extension as you type, in Arabic or English |
-| 📇 | **Digital business card** | Name, e-mail, mobile, landline and department on a branded card |
+| 📇 | **Digital business card** | Name, e-mail, mobile, extension and department, with your own logo |
 | 💬 | **One-click contact** | Click the e-mail to write a message, or the mobile number to open a WhatsApp chat |
 | 🖨️ | **Print** | On 9 × 5 cm card stock or on A4 paper, through the system print dialog |
 | 📄 | **Export** | PDF (card or A4 size) or high-resolution PNG |
@@ -92,7 +93,8 @@ optional. Full rules are in [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md).
 |---|---|---|
 | Spreadsheet location | `PHONE_DIRECTORY_FILE` environment variable | `data/Phone directory.xlsx` |
 | Verbose logging | `PHONE_DIRECTORY_DEBUG=1` | off |
-| Landline prefix, colours, window width | `phone_directory/config.py` | — |
+| Logo (splash, header, card) | replace `assets/branding/logo.png` or set `PHONE_DIRECTORY_LOGO` | neutral phone-book logo |
+| Landline prefix, colours, window width | `phone_directory/config.py` | `Ext. 1234` |
 
 ## 🗂️ Project structure
 
@@ -111,7 +113,7 @@ Contact-Business-Card-Manager/
 │   │   └── styles.py           # Style sheets
 │   └── utils/helpers.py
 ├── tests/                      # Unit and headless UI tests
-├── assets/                     # Icons, logos, font
+├── assets/                     # Branding (logo, app icon), icons, font
 ├── data/                       # The editable Excel database
 └── docs/                       # Architecture, data format, build guide
 ```
@@ -134,4 +136,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).
 [Python](https://www.python.org/) · [PyQt6](https://www.riverbankcomputing.com/software/pyqt/) ·
 [pandas](https://pandas.pydata.org/) · [openpyxl](https://openpyxl.readthedocs.io/)
 
-<div align="center"><sub>Developed for the E-Learning and Digital Transformation deanship, University of Hafr Al Batin.</sub></div>
+## 📄 License
+
+Released under the [MIT License](LICENSE).

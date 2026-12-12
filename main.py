@@ -1,4 +1,4 @@
-"""Run UHB Phone Directory: ``python main.py``."""
+"""Run Phone Directory: ``python main.py``."""
 
 from phone_directory.app import main
 

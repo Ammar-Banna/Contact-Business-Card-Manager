@@ -76,7 +76,7 @@ class PhoneDirectoryApp(QMainWindow):
         self.animation: QPropertyAnimation | None = None
 
         self.setWindowTitle(__app_name__)
-        self.setWindowIcon(QIcon(config.icon("icon.ico")))
+        self.setWindowIcon(QIcon(str(config.APP_ICON_FILE)))
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
         self.setStyleSheet(f"background-color: {config.Colors.BACKGROUND};")
 
@@ -98,9 +98,12 @@ class PhoneDirectoryApp(QMainWindow):
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         layout.addWidget(
-            image_label(config.icon("UHBE.png"), (288, 210), "Loading..."),
+            image_label(str(config.LOGO_FILE), (180, 180)),
             alignment=Qt.AlignmentFlag.AlignCenter,
         )
+        splash_title = QLabel(__app_name__)
+        splash_title.setStyleSheet(styles.SPLASH_TITLE)
+        layout.addWidget(splash_title, alignment=Qt.AlignmentFlag.AlignCenter)
 
         self.progress_bar = QProgressBar()
         self.progress_bar.setTextVisible(False)
@@ -163,7 +166,10 @@ class PhoneDirectoryApp(QMainWindow):
             self.setCentralWidget(self.main_widget)
         else:
             self.show_status(f"Reloaded {len(df)} contacts", timeout_ms=STATUS_TIMEOUT_MS)
+            self.update_tree()
+            return
         self.update_tree()
+        self._show_default_status()
 
     def _on_load_error(self, message: str) -> None:
         if self.main_widget is None:
@@ -171,6 +177,10 @@ class PhoneDirectoryApp(QMainWindow):
         else:
             # Keep showing the last good data; just report the problem.
             self.show_status(f"Reload failed: {message}")
+
+    def _show_default_status(self) -> None:
+        count = 0 if self.df is None else len(self.df)
+        self.status_label.setText(f"{count} contacts")
 
     def show_status(self, text: str, timeout_ms: int | None = None) -> None:
         """Show *text* in the footer; restore the default text after *timeout_ms*."""
@@ -194,7 +204,7 @@ class PhoneDirectoryApp(QMainWindow):
         content_layout.setContentsMargins(15, 15, 15, 15)
 
         content_layout.addWidget(
-            image_label(config.icon("UHBE_logo.png"), (300, 85), "UHB"),
+            image_label(str(config.LOGO_FILE), (90, 90)),
             alignment=Qt.AlignmentFlag.AlignCenter,
         )
 
@@ -206,13 +216,13 @@ class PhoneDirectoryApp(QMainWindow):
         self._create_search_frame(content_layout)
         self._create_results_tree(content_layout)
 
-        self.status_label = QLabel(config.FOOTER_TEXT)
+        self.status_label = QLabel()
         self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.status_label.setWordWrap(True)
         self.status_label.setStyleSheet(styles.FOOTER)
         content_layout.addWidget(self.status_label)
         self.status_timer = QTimer(self, singleShot=True)
-        self.status_timer.timeout.connect(lambda: self.status_label.setText(config.FOOTER_TEXT))
+        self.status_timer.timeout.connect(self._show_default_status)
 
         main_layout.addWidget(self.content_widget)
         self._setup_shortcuts()
@@ -225,7 +235,7 @@ class PhoneDirectoryApp(QMainWindow):
         layout = QHBoxLayout(self.title_bar)
         layout.setContentsMargins(10, 5, 5, 5)
 
-        layout.addWidget(image_label(config.icon("icon.png"), (21, 21)))
+        layout.addWidget(image_label(str(config.BRANDING_DIR / "icon.png"), (21, 21)))
         layout.addStretch()
 
         title_text = QLabel(__app_name__)
