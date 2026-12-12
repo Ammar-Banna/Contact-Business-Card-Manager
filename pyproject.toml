@@ -1,0 +1,41 @@
+# The app runs from source (`python main.py`) or as a PyInstaller build; see
+# docs/BUILDING.md. This file holds project metadata and tool configuration.
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phone-directory"
+dynamic = ["version"]
+description = "Desktop phone directory with searchable contacts and printable digital business cards (PyQt6)."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+    "PyQt6>=6.5",
+    "pandas>=2.0",
+    "openpyxl>=3.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5"]
+build = ["pyinstaller>=6"]
+
+[tool.setuptools.dynamic]
+version = { attr = "phone_directory.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["phone_directory*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N"]
+# `Colors as C` is a deliberate short alias in style-heavy modules.
+ignore = ["N817"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

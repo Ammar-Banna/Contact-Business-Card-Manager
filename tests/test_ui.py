@@ -1,0 +1,137 @@
+"""Headless smoke tests for the Qt widgets."""
+
+import pytest
+
+pytest.importorskip("PyQt6.QtWidgets")
+
+from PyQt6.QtCore import QEventLoop, Qt, QTimer  # noqa: E402
+
+from phone_directory.ui.card_dialog import BusinessCardDialog  # noqa: E402
+
+CONTACT = {
+    "Name": "Samantha Rose Perez",
+    "Number": "5803",
+    "Email": "samantha.perez@company.com",
+    "Phone": "+966 54 849 3027",
+    "Department": "Sales",
+}
+
+
+def wait_for(thread, timeout_ms=10000):
+    loop = QEventLoop()
+    thread.finished.connect(loop.quit)
+    QTimer.singleShot(timeout_ms, loop.quit)
+    if thread.isRunning():
+        loop.exec()
+
+
+def test_main_window_loads_and_searches(qapp):
+    from phone_directory.ui.main_window import PhoneDirectoryApp
+
+    window = PhoneDirectoryApp()
+    wait_for(window.loading_thread)
+    qapp.processEvents()
+
+    assert window.tree.topLevelItemCount() == len(window.df) > 0
+
+    window.search_entry.setText("5803")
+    names = [window.tree.topLevelItem(i).text(0) for i in range(window.tree.topLevelItemCount())]
+    assert names == ["Richard John Snyder", "Samantha Rose Perez"]
+
+    # Each row keeps its own index, so duplicates open the right card.
+    second = window.tree.topLevelItem(1).data(0, Qt.ItemDataRole.UserRole)
+    assert window.df.loc[second, "Name"] == "Samantha Rose Perez"
+    window.close()
+
+
+def test_missing_file_shows_error(qapp, monkeypatch, tmp_path):
+    from phone_directory import config
+    from phone_directory.ui.main_window import PhoneDirectoryApp
+
+    monkeypatch.setattr(config, "DATA_FILE", tmp_path / "missing.xlsx")
+    window = PhoneDirectoryApp()
+    wait_for(window.loading_thread)
+    qapp.processEvents()
+    assert window.main_widget is None
+    assert "File not found" in window.splash_message.text()
+    window.close()
+
+
+def test_card_handles_empty_fields(qapp):
+    dialog = BusinessCardDialog({"Name": "No Details", "Number": "", "Email": "", "Phone": ""})
+    assert not dialog.card_image().isNull()
+    dialog.close()
+
+
+def test_long_text_is_shrunk_to_fit(qapp):
+    long = dict(CONTACT, Email="a.really.very.long.email.address@some-department.example.com")
+    dialog = BusinessCardDialog(long)
+    from PyQt6.QtWidgets import QLabel
+
+    labels = [w for w in dialog.card.findChildren(QLabel) if w.text()]
+    assert all(w.geometry().right() <= dialog.card.width() for w in labels)
+    dialog.close()
+
+
+def test_card_exports(qapp, tmp_path):
+    dialog = BusinessCardDialog(CONTACT)
+    image = dialog.card_image()
+    assert image.width() == dialog.card.width() * 3
+
+    for size in ("Card", "A4"):
+        out = tmp_path / f"{size}.pdf"
+        dialog.write_pdf(str(out), size)
+        assert out.read_bytes().startswith(b"%PDF")
+    dialog.close()
+
+
+def test_slide_menu_toggles(qapp):
+    dialog = BusinessCardDialog(CONTACT)
+    menu = dialog.export_menu
+    assert not menu.is_open
+    menu.toggle()
+    assert menu.is_open
+    dialog.close()
+
+
+def test_reload_after_file_changes(qapp, monkeypatch, tmp_path):
+    """Regression: reloading used to crash on the deleted splash progress bar."""
+    import shutil
+
+    import pandas as pd
+
+    from phone_directory import config
+    from phone_directory.ui.main_window import PhoneDirectoryApp
+
+    path = tmp_path / "directory.xlsx"
+    shutil.copy(config.DATA_FILE, path)
+    monkeypatch.setattr(config, "DATA_FILE", path)
+
+    window = PhoneDirectoryApp()
+    wait_for(window.loading_thread)
+    qapp.processEvents()
+
+    pd.read_excel(path).head(3).to_excel(path, index=False)
+    window.load_directory()
+    wait_for(window.loading_thread)
+    qapp.processEvents()
+    assert window.tree.topLevelItemCount() == 3
+
+    path.write_bytes(b"not a workbook")
+    window.load_directory()
+    wait_for(window.loading_thread)
+    qapp.processEvents()
+    assert window.tree.topLevelItemCount() == 3  # last good data is kept
+    assert window.status_label.text().startswith("Reload failed")
+    window.close()
+
+
+def test_landline_text(monkeypatch):
+    from phone_directory import config
+    from phone_directory.ui.card_dialog import landline_text
+
+    monkeypatch.setattr(config, "LANDLINE_PREFIX", "")
+    assert landline_text("5803") == "Ext. 5803"
+    assert landline_text("") == ""
+    monkeypatch.setattr(config, "LANDLINE_PREFIX", "+1 555 010 ")
+    assert landline_text("5803") == "+1 555 010 5803"

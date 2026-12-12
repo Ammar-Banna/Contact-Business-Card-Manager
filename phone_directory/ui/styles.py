@@ -1,0 +1,95 @@
+"""Qt style sheets used by the main window."""
+
+from phone_directory.config import Colors as C
+
+PROGRESS_BAR = f"""
+    QProgressBar {{ border: none; background-color: {C.SURFACE}; border-radius: 2px; }}
+    QProgressBar::chunk {{ background-color: {C.PRIMARY}; border-radius: 2px; }}
+"""
+
+SPLASH_TITLE = f"color: {C.PRIMARY}; font-size: 24px; font-weight: bold; margin: 12px 0;"
+
+SPLASH_MESSAGE = f"color: {C.PRIMARY}; font-size: 14px; padding: 10px;"
+
+TITLE_BANNER = f"""
+    QLabel {{
+        background-color: {C.PRIMARY};
+        color: white;
+        font-size: 25px;
+        font-weight: bold;
+        border-radius: 25px;
+        padding: 15px;
+        margin: 10px 20px;
+    }}
+"""
+
+FOOTER = f"""
+    QLabel {{
+        background-color: {C.SURFACE_LIGHT};
+        color: {C.MUTED};
+        font-size: 16px;
+        border-radius: 10px;
+        padding: 8px;
+        margin: 5px 0px;
+    }}
+"""
+
+TITLE_TEXT = f"color: {C.TEXT_DARK}; font-weight: bold; font-size: 16px;"
+
+_TITLE_BUTTON = """
+    QPushButton {{
+        font-family: "Segoe UI";
+        background-color: {bg};
+        color: {fg};
+        border: none;
+        border-radius: 5px;
+        font-size: 13px;
+    }}
+    QPushButton:hover {{ background-color: {hover}; }}
+"""
+
+MINIMIZE_BUTTON = _TITLE_BUTTON.format(bg=C.SURFACE_BUTTON, fg=C.MUTED, hover=C.SURFACE)
+CLOSE_BUTTON = _TITLE_BUTTON.format(bg=C.PRIMARY, fg="white", hover=C.PRIMARY_HOVER)
+
+SEARCH_FRAME = f"""
+    QFrame {{ background-color: {C.SURFACE}; border-radius: 20px; padding: 5px; }}
+"""
+
+SEARCH_INPUT = """
+    QLineEdit {
+        border: none;
+        border-radius: 15px;
+        padding: 8px;
+        font-size: 18px;
+        background-color: white;
+        color: black;
+    }
+"""
+
+RESULTS_TREE = f"""
+    QTreeWidget {{
+        background-color: white;
+        color: {C.TEXT_DARK};
+        font-size: 20px;
+        border-radius: 15px;
+        border: 2px solid {C.SURFACE};
+        padding: 5px;
+        outline: none;
+    }}
+    QTreeWidget::item {{ height: 35px; padding: 5px; border-bottom: 1px solid {C.BACKGROUND}; }}
+    QTreeWidget::item:hover, QTreeWidget::item:selected {{
+        background-color: {C.PRIMARY};
+        color: white;
+    }}
+    QTreeWidget QScrollBar:vertical {{
+        background: #ffffff; width: 8px; border: none; margin-top: 5px; margin-bottom: 5px;
+    }}
+    QTreeWidget QScrollBar::handle:vertical {{
+        background: {C.MUTED}; min-height: 20px; border-radius: 4px;
+    }}
+    QTreeWidget QScrollBar::handle:vertical:hover {{ background: {C.PRIMARY}; }}
+    QTreeWidget QScrollBar::add-line:vertical,
+    QTreeWidget QScrollBar::sub-line:vertical {{ background: none; height: 0px; }}
+    QTreeWidget QScrollBar::add-page:vertical,
+    QTreeWidget QScrollBar::sub-page:vertical {{ background: transparent; }}
+"""

@@ -1,0 +1,81 @@
+"""Central configuration: file locations, brand colours and contact settings.
+
+Every path is resolved from the project root (or, in a PyInstaller build, from
+the bundle), so the application works no matter which directory it is started
+from.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+
+def _resource_root() -> Path:
+    """Folder that holds the read-only ``assets`` directory."""
+    if getattr(sys, "frozen", False):
+        # PyInstaller unpacks bundled resources into ``sys._MEIPASS``.
+        return Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+    return Path(__file__).resolve().parent.parent
+
+
+def _data_root() -> Path:
+    """Folder that holds the user-editable ``data`` directory."""
+    if getattr(sys, "frozen", False):
+        # Keep the spreadsheet next to the executable so users can edit it.
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent.parent
+
+
+RESOURCE_ROOT = _resource_root()
+ASSETS_DIR = RESOURCE_ROOT / "assets"
+ICONS_DIR = ASSETS_DIR / "icons"
+BRANDING_DIR = ASSETS_DIR / "branding"
+FONTS_DIR = ASSETS_DIR / "fonts"
+
+#: The Excel workbook used as the database. Override it with the
+#: ``PHONE_DIRECTORY_FILE`` environment variable.
+DATA_FILE = Path(
+    os.environ.get("PHONE_DIRECTORY_FILE", _data_root() / "data" / "Phone directory.xlsx")
+)
+
+APP_FONT_FILE = FONTS_DIR / "cocon-next-arabic.ttf"
+
+#: Window/taskbar icon.
+APP_ICON_FILE = BRANDING_DIR / "icon.ico"
+
+#: Logo shown on the splash screen, in the main window header and on every
+#: business card. Replace ``assets/branding/logo.png`` with your organisation's
+#: logo, or point the ``PHONE_DIRECTORY_LOGO`` environment variable at another image.
+LOGO_FILE = Path(os.environ.get("PHONE_DIRECTORY_LOGO", BRANDING_DIR / "logo.png"))
+
+
+def icon(name: str) -> str:
+    """Return the absolute path of an icon in ``assets/icons`` as a string."""
+    return str(ICONS_DIR / name)
+
+
+class Colors:
+    """Brand palette used across the interface."""
+
+    PRIMARY = "#8c321e"
+    PRIMARY_HOVER = "#be3415"
+    BUTTON = "#7c321e"
+    BUTTON_HOVER = "#9c321e"
+    BUTTON_PRESSED = "#6c321e"
+    TEXT_DARK = "#340B01"
+    MUTED = "#7f8c8d"
+    BACKGROUND = "#f0f0f0"
+    SURFACE = "#e0e0e0"
+    SURFACE_LIGHT = "#ecf0f1"
+    SURFACE_BUTTON = "#d3d3d3"
+    TOOLTIP = "#2c2c2c"
+
+
+#: Prefix prepended to the internal extension to form the full landline number,
+#: e.g. ``"+1 555 010 "``. When empty, the card shows ``"Ext. 1234"`` instead.
+LANDLINE_PREFIX = ""
+
+#: Width of the side-docked main window, in pixels.
+WINDOW_WIDTH = 370
