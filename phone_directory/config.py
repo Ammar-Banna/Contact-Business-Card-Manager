@@ -76,7 +76,7 @@ def source_locations() -> list[Path]:
     return [Path(single)] if single else [DATA_DIR]
 
 
-APP_FONT_FILE = FONTS_DIR / "cocon-next-arabic.ttf"
+APP_FONT_FILES = (FONTS_DIR / "Tajawal-Regular.ttf", FONTS_DIR / "Tajawal-Bold.ttf")
 
 #: Window/taskbar icon.
 APP_ICON_FILE = BRANDING_DIR / "icon.ico"

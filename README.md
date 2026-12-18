@@ -164,4 +164,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [docs/VERIFI
 
 ## 📄 License
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE). The bundled [Tajawal](https://fonts.google.com/specimen/Tajawal)
+font is licensed under the SIL Open Font License ([assets/fonts/OFL.txt](assets/fonts/OFL.txt)).

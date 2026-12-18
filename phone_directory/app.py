@@ -91,12 +91,17 @@ def acquire_instance_lock() -> QLockFile | None:
 
 
 def load_app_font(app: QApplication) -> None:
-    """Register the bundled Arabic/Latin font and make it the default."""
-    font_id = QFontDatabase.addApplicationFont(str(config.APP_FONT_FILE))
-    if font_id == -1:
-        logger.warning("Could not load font %s; using the system font.", config.APP_FONT_FILE)
+    """Register the bundled Tajawal font (regular and bold) and make it the default."""
+    family = None
+    for path in config.APP_FONT_FILES:
+        font_id = QFontDatabase.addApplicationFont(str(path))
+        if font_id == -1:
+            logger.warning("Could not load font %s.", path)
+        elif family is None:
+            family = QFontDatabase.applicationFontFamilies(font_id)[0]
+    if family is None:
+        logger.warning("Using the system font.")
         return
-    family = QFontDatabase.applicationFontFamilies(font_id)[0]
     app.setFont(QFont(family, 10))
 
 

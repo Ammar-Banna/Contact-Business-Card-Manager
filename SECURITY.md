@@ -23,7 +23,6 @@ hostile text inside a contact.
 - The files on disk are not encrypted; protect them with the operating system.
 - Contact data is personal data. If you use real people's details, you are responsible for
   having a lawful basis and for deleting data on request (delete the line or file).
-- The bundled font `cocon-next-arabic.ttf` has its own licence; confirm it allows redistribution.
 
 ## Reporting a vulnerability
 

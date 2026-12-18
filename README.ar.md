@@ -95,6 +95,6 @@ python main.py
 
 ## 📄 الترخيص
 
-المشروع مرخّص بموجب [رخصة MIT](LICENSE).
+المشروع مرخّص بموجب [رخصة MIT](LICENSE). خط [Tajawal](https://fonts.google.com/specimen/Tajawal) المضمَّن مرخّص بموجب SIL Open Font License ‏([assets/fonts/OFL.txt](assets/fonts/OFL.txt)).
 
 </div>

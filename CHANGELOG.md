@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `SECURITY.md`, `docs/VERIFICATION.md`.
 
 ### Changed
+- The app font is now **Tajawal** (SIL OFL, regular and bold), replacing a font with an unclear licence.
 - Only `Name` is required now; column names are matched by alias (English/Arabic).
 - `card_dialog.py` split into `widgets.py`, `card_output.py` and the dialog (no behaviour change).
 - Logo reduced from several MB to 70 KB.
