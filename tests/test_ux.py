@@ -153,3 +153,36 @@ def test_animations_stay_under_300ms():
     from phone_directory.ui import main_window
 
     assert main_window.ANIMATION_MS < 300
+
+
+# ------------------------------------------------------------ large directories
+def test_small_directories_filter_instantly(window):
+    window.search_entry.setText("ali")
+    assert window.tree.topLevelItemCount() == 1  # no waiting, no debounce
+
+
+def test_large_directories_wait_for_a_pause_in_typing(window, monkeypatch):
+    from PyQt6.QtCore import QEventLoop, QTimer
+
+    from phone_directory.ui import main_window
+
+    monkeypatch.setattr(main_window, "LARGE_DIRECTORY", 1)
+    window.search_entry.setText("ali")
+    assert window.tree.topLevelItemCount() == 2  # not filtered yet
+    loop = QEventLoop()
+    QTimer.singleShot(main_window.SEARCH_DEBOUNCE_MS + 150, loop.quit)
+    loop.exec()
+    assert window.tree.topLevelItemCount() == 1
+
+
+def test_huge_lists_are_capped_and_say_so(window, monkeypatch):
+    from phone_directory.ui import main_window
+
+    monkeypatch.setattr(main_window, "MAX_LIST_ROWS", 1)
+    window.update_tree()
+    assert window.tree.topLevelItemCount() == 1
+    assert "Showing 1 of 2" in window.status_label.text()
+    window.search_entry.setText("ali")  # narrowing below the cap removes the note
+    assert window.tree.topLevelItemCount() == 1
+    assert "Showing" not in window.status_label.text()
+    assert window.status_label.text().startswith("2 contacts")

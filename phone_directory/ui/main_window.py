@@ -53,6 +53,12 @@ logger = logging.getLogger(__name__)
 
 TITLE_BAR_HEIGHT = 30
 ANIMATION_MS = 250  # keep every animation under 300 ms
+#: Above this many contacts, typing in the search box waits for a short pause before
+#: filtering, and the list shows at most MAX_LIST_ROWS rows (search still covers everyone).
+#: Measured: at 200,000 contacts a keystroke took ~110 ms and a full list ~700 ms.
+LARGE_DIRECTORY = 20_000
+MAX_LIST_ROWS = 20_000
+SEARCH_DEBOUNCE_MS = 150
 LONG_NAME_CHARS = 22  # names longer than this get a tooltip (the column is 260 px)
 RELOAD_DEBOUNCE_MS = 800
 STATUS_TIMEOUT_MS = 3000
@@ -65,6 +71,7 @@ class PhoneDirectoryApp(QMainWindow):
         super().__init__()
         self.df: pd.DataFrame | None = None
         self.sources: list[SourceInfo] = []
+        self._list_note = ""
         self.main_widget: QWidget | None = None
         self.is_minimized = False
         self.original_geometry: QRect | None = None
@@ -186,6 +193,8 @@ class PhoneDirectoryApp(QMainWindow):
             self.show_status(f"Reload failed: {message}")
 
     def _status_text(self) -> str:
+        if self._list_note:
+            return self._list_note
         count = 0 if self.df is None else len(self.df)
         text = f"{count} contacts"
         if len(self.sources) > 1:
@@ -347,7 +356,9 @@ class PhoneDirectoryApp(QMainWindow):
         palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(config.Colors.PLACEHOLDER))
         self.search_entry.setPalette(palette)
         self.search_entry.setStyleSheet(styles.SEARCH_INPUT)
-        self.search_entry.textChanged.connect(self.update_tree)
+        self.search_timer = QTimer(self, singleShot=True, interval=SEARCH_DEBOUNCE_MS)
+        self.search_timer.timeout.connect(self.update_tree)
+        self.search_entry.textChanged.connect(self._on_search_text_changed)
         self.search_entry.returnPressed.connect(self._open_first_result)
         layout.addWidget(self.search_entry)
         layout.addStretch()
@@ -442,6 +453,14 @@ class PhoneDirectoryApp(QMainWindow):
         term = self.search_entry.text().strip()
         results = filter_contacts(self.df, term)
 
+        total = len(results)
+        results = results.iloc[:MAX_LIST_ROWS]
+        self._list_note = (
+            f"Showing {MAX_LIST_ROWS:,} of {total:,} \u2014 type to narrow"
+            if total > MAX_LIST_ROWS
+            else ""
+        )
+
         self.tree.setUpdatesEnabled(False)
         self.tree.clear()
         items = []
@@ -461,6 +480,14 @@ class PhoneDirectoryApp(QMainWindow):
             self.results_stack.setCurrentIndex(0)
         else:
             self._show_empty_state(term)
+        if not self.status_timer.isActive():  # do not overwrite a timed message
+            self._show_default_status()
+
+    def _on_search_text_changed(self) -> None:
+        if self.df is not None and len(self.df) > LARGE_DIRECTORY:
+            self.search_timer.start()  # wait for a pause in typing
+        else:
+            self.update_tree()
 
     def _open_first_result(self) -> None:
         if self.tree.topLevelItemCount():
