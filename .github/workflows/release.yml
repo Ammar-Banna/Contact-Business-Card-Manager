@@ -1,0 +1,48 @@
+name: Release
+
+# Push a tag such as v1.2.0 to build the Windows app and publish it as a GitHub release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install
+        run: pip install -r requirements.txt pyinstaller
+
+      - name: Test before building
+        run: |
+          pip install pytest
+          pytest -q
+        env:
+          QT_QPA_PLATFORM: offscreen
+
+      - name: Build
+        run: pyinstaller phone_directory.spec
+
+      - name: Add the editable data folder next to the executable
+        shell: pwsh
+        run: Copy-Item -Recurse data "dist/Phone Directory/data"
+
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path "dist/Phone Directory" -DestinationPath "Phone-Directory-${{ github.ref_name }}-windows.zip"
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" "Phone-Directory-${{ github.ref_name }}-windows.zip" --title "${{ github.ref_name }}" --generate-notes
