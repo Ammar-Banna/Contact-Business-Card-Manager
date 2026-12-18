@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import zipfile
 from pathlib import Path
 
@@ -24,10 +25,10 @@ def _require_safe_xml() -> None:
         )
 
 
-def _check_archive(path: Path) -> None:
+def _check_archive(path: Path, data: io.BytesIO) -> None:
     """Reject files that are not real workbooks or that would inflate to a huge size."""
     try:
-        with zipfile.ZipFile(path) as archive:
+        with zipfile.ZipFile(data) as archive:
             total = sum(info.file_size for info in archive.infolist())
     except zipfile.BadZipFile as exc:
         raise DirectoryError(f"{path.name} is not a valid Excel workbook.") from exc
@@ -37,9 +38,13 @@ def _check_archive(path: Path) -> None:
 
 def read(path: Path) -> pd.DataFrame:
     _require_safe_xml()
-    _check_archive(path)
+    # Read the whole file at once and close it at once. On Windows an open file cannot be
+    # replaced, so holding it open while parsing would make Excel's "Save" fail whenever it
+    # coincides with a reload. The size limit (checked by the caller) bounds the memory.
+    data = io.BytesIO(path.read_bytes())
+    _check_archive(path, data)
     df = pd.read_excel(
-        path, sheet_name=0, dtype=str, keep_default_na=False, engine="openpyxl", nrows=MAX_ROWS + 1
+        data, sheet_name=0, dtype=str, keep_default_na=False, engine="openpyxl", nrows=MAX_ROWS + 1
     )
     if len(df) > MAX_ROWS:
         raise DirectoryError(f"{path.name} has more than {MAX_ROWS:,} rows.")

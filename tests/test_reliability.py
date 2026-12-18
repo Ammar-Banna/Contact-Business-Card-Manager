@@ -4,6 +4,7 @@ import logging
 import os
 import shutil
 import sys
+import time
 
 import pandas as pd
 import pytest
@@ -119,6 +120,18 @@ def test_single_instance_lock(qapp, monkeypatch, tmp_path):
 
 
 # --------------------------------------------------------------- worst-day run
+def replace_like_excel(source, target):
+    """Replace *target* the way Excel saves. Windows refuses while a reader has the file
+    open, and Excel simply retries, so the test writer does the same."""
+    for _ in range(200):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            time.sleep(0.01)
+    os.replace(source, target)
+
+
 def test_worst_day_file_replaced_100_times_while_the_user_clicks(qapp, monkeypatch, tmp_path):
     """Rapid saves from another program + constant reloads + opening cards must not crash,
     deadlock or leak worker threads, and the list must end up showing the last save."""
@@ -141,7 +154,7 @@ def test_worst_day_file_replaced_100_times_while_the_user_clicks(qapp, monkeypat
     for i in range(100):
         tmp = data / "~$tmp.xlsx.new"
         base.head(5 + i % 7).to_excel(tmp, index=False)
-        os.replace(tmp, sheet)  # how Excel saves: replace the whole file
+        replace_like_excel(tmp, sheet)
         window.load_directory()  # hammer reloads on top of the watcher's own
         qapp.processEvents()
         if i % 10 == 0 and window.tree.topLevelItemCount():
