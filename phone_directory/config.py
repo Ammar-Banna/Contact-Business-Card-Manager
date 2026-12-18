@@ -34,11 +34,22 @@ ICONS_DIR = ASSETS_DIR / "icons"
 BRANDING_DIR = ASSETS_DIR / "branding"
 FONTS_DIR = ASSETS_DIR / "fonts"
 
-#: The Excel workbook used as the database. Override it with the
-#: ``PHONE_DIRECTORY_FILE`` environment variable.
-DATA_FILE = Path(
-    os.environ.get("PHONE_DIRECTORY_FILE", _data_root() / "data" / "Phone directory.xlsx")
-)
+#: Folder scanned for contact files (``.xlsx``, ``.csv``, ``.vcf``, ``.json``).
+DATA_DIR = _data_root() / "data"
+
+
+def source_locations() -> list[Path]:
+    """Files and folders the contacts are read from.
+
+    ``PHONE_DIRECTORY_SOURCES`` (paths separated by ``os.pathsep``) wins; the older
+    ``PHONE_DIRECTORY_FILE`` names a single file; otherwise the ``data`` folder is used.
+    """
+    multiple = os.environ.get("PHONE_DIRECTORY_SOURCES")
+    if multiple:
+        return [Path(p) for p in multiple.split(os.pathsep) if p.strip()]
+    single = os.environ.get("PHONE_DIRECTORY_FILE")
+    return [Path(single)] if single else [DATA_DIR]
+
 
 APP_FONT_FILE = FONTS_DIR / "cocon-next-arabic.ttf"
 

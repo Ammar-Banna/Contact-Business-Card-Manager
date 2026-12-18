@@ -11,9 +11,9 @@ from phone_directory.core.directory import (
     clean_value,
     contact_at,
     filter_contacts,
-    load_directory,
     normalize,
 )
+from phone_directory.core.sources import read_source
 from phone_directory.utils.helpers import digits_only
 
 
@@ -51,20 +51,20 @@ def test_normalize_drops_empty_rows():
 
 
 def test_normalize_reports_missing_required_columns():
-    with pytest.raises(DirectoryError, match="Number"):
-        normalize(pd.DataFrame({"Name": ["Ali"], "Email": ["a@x"]}))
+    with pytest.raises(DirectoryError, match="Name"):
+        normalize(pd.DataFrame({"Number": [1], "Email": ["a@x"]}))
 
 
-def test_load_directory_missing_file(tmp_path):
+def test_read_source_missing_file(tmp_path):
     with pytest.raises(DirectoryError, match="File not found"):
-        load_directory(tmp_path / "nope.xlsx")
+        read_source(tmp_path / "nope.xlsx")
 
 
-def test_load_directory_rejects_non_excel(tmp_path):
+def test_read_source_rejects_non_excel(tmp_path):
     bad = tmp_path / "bad.xlsx"
     bad.write_text("not a workbook")
-    with pytest.raises(DirectoryError, match="Could not read"):
-        load_directory(bad)
+    with pytest.raises(DirectoryError, match="not a valid Excel"):
+        read_source(bad)
 
 
 @pytest.fixture
@@ -112,6 +112,6 @@ def test_digits_only():
 
 
 def test_bundled_workbook_loads():
-    df = load_directory(config.DATA_FILE)
+    df = read_source(config.DATA_DIR / "Phone directory.xlsx")
     assert len(df) > 0
-    assert {"Name", "Number", "Email", "Phone", "Department"} <= set(df.columns)
+    assert {"Name", "Number", "Email", "Phone", "Department", "Source"} <= set(df.columns)

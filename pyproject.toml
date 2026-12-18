@@ -16,6 +16,7 @@ dependencies = [
     "PyQt6>=6.5",
     "pandas>=2.0",
     "openpyxl>=3.1",
+    "defusedxml>=0.7",
 ]
 
 [project.optional-dependencies]
