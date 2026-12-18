@@ -14,7 +14,7 @@ from PyQt6.QtCore import (
     Qt,
     QTimer,
 )
-from PyQt6.QtGui import QColor, QIcon, QKeySequence, QPalette, QPixmap, QShortcut
+from PyQt6.QtGui import QColor, QIcon, QKeySequence, QPalette, QShortcut
 from PyQt6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -46,6 +46,7 @@ from phone_directory.core.sources import (
 )
 from phone_directory.ui import styles
 from phone_directory.ui.card_dialog import BusinessCardDialog
+from phone_directory.ui.widgets import image_label
 from phone_directory.utils.helpers import plain_tooltip
 
 logger = logging.getLogger(__name__)
@@ -55,25 +56,6 @@ ANIMATION_MS = 250  # keep every animation under 300 ms
 LONG_NAME_CHARS = 22  # names longer than this get a tooltip (the column is 260 px)
 RELOAD_DEBOUNCE_MS = 800
 STATUS_TIMEOUT_MS = 3000
-
-
-def image_label(path: str, size: tuple[int, int], fallback: str = "") -> QLabel:
-    """Return a label showing the image at *path* scaled to *size*.
-
-    ``QPixmap`` does not raise on a missing file, it returns a null pixmap, so
-    that is checked explicitly and *fallback* text is shown instead.
-    """
-    label = QLabel()
-    pixmap = QPixmap(path)
-    if pixmap.isNull():
-        logger.warning("Image not found: %s", path)
-        label.setText(fallback)
-        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    else:
-        label.setPixmap(pixmap)
-        label.setScaledContents(True)
-        label.setFixedSize(*size)
-    return label
 
 
 class PhoneDirectoryApp(QMainWindow):
