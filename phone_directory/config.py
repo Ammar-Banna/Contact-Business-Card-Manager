@@ -38,6 +38,21 @@ FONTS_DIR = ASSETS_DIR / "fonts"
 DATA_DIR = _data_root() / "data"
 
 
+def state_dir() -> Path:
+    """Per-user folder for the log file and the single-instance lock (never shared)."""
+    slug = "phone-directory"
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        return base / slug
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / slug
+    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / slug
+
+
+def log_file() -> Path:
+    return state_dir() / "logs" / "phone-directory.log"
+
+
 def source_locations() -> list[Path]:
     """Files and folders the contacts are read from.
 

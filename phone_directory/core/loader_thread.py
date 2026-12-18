@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -23,6 +24,11 @@ class LoadingThread(QThread):
         error_occurred(str): a message that can be shown to the user.
     """
 
+    #: A file that is being saved can be unreadable for a moment (half-written, locked
+    #: by Excel). Loading is retried this many extra times before an error is reported.
+    RETRIES = 2
+    RETRY_DELAY_SECONDS = 0.4
+
     progress_updated = pyqtSignal(int)
     loading_complete = pyqtSignal(object)
     error_occurred = pyqtSignal(str)
@@ -31,11 +37,26 @@ class LoadingThread(QThread):
         super().__init__(parent)
         self.locations = [Path(p) for p in locations]
 
+    def _load_with_retries(self):
+        """Run ``load_all``, retrying while any file fails to read; return the last outcome."""
+        for attempt in range(self.RETRIES + 1):
+            try:
+                result = load_all(self.locations)
+            except DirectoryError:
+                if attempt == self.RETRIES:
+                    raise
+            else:
+                if not result.failed or attempt == self.RETRIES:
+                    return result
+            logger.info("A source could not be read; retrying (%d/%d)", attempt + 1, self.RETRIES)
+            time.sleep(self.RETRY_DELAY_SECONDS)
+        raise AssertionError("unreachable")  # pragma: no cover
+
     def run(self) -> None:
         logger.info("Loading contacts from %s", ", ".join(map(str, self.locations)))
         self.progress_updated.emit(10)
         try:
-            result = load_all(self.locations)
+            result = self._load_with_retries()
         except DirectoryError as exc:
             logger.error("%s", exc)
             self.error_occurred.emit(str(exc))
