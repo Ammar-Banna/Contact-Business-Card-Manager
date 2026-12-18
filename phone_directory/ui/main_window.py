@@ -14,7 +14,7 @@ from PyQt6.QtCore import (
     Qt,
     QTimer,
 )
-from PyQt6.QtGui import QIcon, QKeySequence, QPixmap, QShortcut
+from PyQt6.QtGui import QColor, QIcon, QKeySequence, QPalette, QPixmap, QShortcut
 from PyQt6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -26,6 +26,7 @@ from PyQt6.QtWidgets import (
     QMainWindow,
     QProgressBar,
     QPushButton,
+    QStackedWidget,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -50,7 +51,8 @@ from phone_directory.utils.helpers import plain_tooltip
 logger = logging.getLogger(__name__)
 
 TITLE_BAR_HEIGHT = 30
-ANIMATION_MS = 300
+ANIMATION_MS = 250  # keep every animation under 300 ms
+LONG_NAME_CHARS = 22  # names longer than this get a tooltip (the column is 260 px)
 RELOAD_DEBOUNCE_MS = 800
 STATUS_TIMEOUT_MS = 3000
 
@@ -322,21 +324,24 @@ class PhoneDirectoryApp(QMainWindow):
         layout.addStretch()
 
         import_button = QPushButton("+")
-        import_button.setFixedSize(30, 20)
+        import_button.setAccessibleName("Import contacts")
+        import_button.setFixedSize(34, 22)
         import_button.setToolTip("Import contacts (or drop files on the window)")
         import_button.setStyleSheet(styles.MINIMIZE_BUTTON)
         import_button.clicked.connect(self.import_contacts)
         layout.addWidget(import_button)
 
         self.minimize_button = QPushButton("▼")
-        self.minimize_button.setFixedSize(30, 20)
+        self.minimize_button.setAccessibleName("Minimize")
+        self.minimize_button.setFixedSize(34, 22)
         self.minimize_button.setToolTip("Minimize to bar")
         self.minimize_button.setStyleSheet(styles.MINIMIZE_BUTTON)
         self.minimize_button.clicked.connect(self.toggle_minimized)
         layout.addWidget(self.minimize_button)
 
         close_button = QPushButton("✕")
-        close_button.setFixedSize(30, 20)
+        close_button.setAccessibleName("Close")
+        close_button.setFixedSize(34, 22)
         close_button.setToolTip("Close")
         close_button.setStyleSheet(styles.CLOSE_BUTTON)
         close_button.clicked.connect(self.close)
@@ -355,6 +360,10 @@ class PhoneDirectoryApp(QMainWindow):
         self.search_entry.setPlaceholderText("Search by name, number or e-mail...")
         self.search_entry.setFixedSize(290, 35)
         self.search_entry.setClearButtonEnabled(True)
+        self.search_entry.setAccessibleName("Search contacts")
+        palette = self.search_entry.palette()
+        palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(config.Colors.PLACEHOLDER))
+        self.search_entry.setPalette(palette)
         self.search_entry.setStyleSheet(styles.SEARCH_INPUT)
         self.search_entry.textChanged.connect(self.update_tree)
         self.search_entry.returnPressed.connect(self._open_first_result)
@@ -378,9 +387,54 @@ class PhoneDirectoryApp(QMainWindow):
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
         header.resizeSection(1, 50)
 
+        self.tree.setAccessibleName("Contacts")
         self.tree.setStyleSheet(styles.RESULTS_TREE)
         self.tree.itemClicked.connect(self.show_business_card)
-        content_layout.addWidget(self.tree, 1)
+
+        # Page 0: the list. Page 1: a message that says what to do when the list is empty.
+        self.results_stack = QStackedWidget()
+        self.results_stack.addWidget(self.tree)
+        self.results_stack.addWidget(self._create_empty_state())
+        content_layout.addWidget(self.results_stack, 1)
+
+    def _create_empty_state(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.setSpacing(8)
+        self.empty_title = QLabel()
+        self.empty_hint = QLabel()
+        for label, style in (
+            (self.empty_title, styles.EMPTY_TITLE),
+            (self.empty_hint, styles.EMPTY_HINT),
+        ):
+            label.setTextFormat(Qt.TextFormat.PlainText)  # shows the user's own search text
+            label.setWordWrap(True)
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label.setStyleSheet(style)
+            layout.addWidget(label)
+        self.clear_search_button = QPushButton("Clear search")
+        self.clear_search_button.setStyleSheet(styles.CLOSE_BUTTON)
+        self.clear_search_button.setFixedSize(120, 30)
+        self.clear_search_button.clicked.connect(self.search_entry.clear)
+        layout.addWidget(self.clear_search_button, alignment=Qt.AlignmentFlag.AlignCenter)
+        return page
+
+    def _show_empty_state(self, term: str) -> None:
+        if term:
+            shown = term if len(term) <= 40 else term[:40] + "..."
+            self.empty_title.setText(f"No results for \u201c{shown}\u201d")
+            self.empty_hint.setText(
+                "Check the spelling, or try part of a name, an extension or an e-mail."
+            )
+        else:
+            self.empty_title.setText("No contacts yet")
+            self.empty_hint.setText(
+                "Click + (or drop a file on this window) to import contacts from an "
+                "Excel, CSV, vCard or JSON file."
+            )
+        self.clear_search_button.setVisible(bool(term))
+        self.results_stack.setCurrentIndex(1)
 
     def _setup_shortcuts(self) -> None:
         """Keyboard shortcuts (copy/paste/select-all are built into QLineEdit)."""
@@ -403,7 +457,8 @@ class PhoneDirectoryApp(QMainWindow):
         if self.df is None or self.main_widget is None:
             return
 
-        results = filter_contacts(self.df, self.search_entry.text())
+        term = self.search_entry.text().strip()
+        results = filter_contacts(self.df, term)
 
         self.tree.setUpdatesEnabled(False)
         self.tree.clear()
@@ -412,12 +467,18 @@ class PhoneDirectoryApp(QMainWindow):
             results.index, results["Name"], results["Number"], strict=True
         ):
             item = QTreeWidgetItem([name, number or "–"])
+            if len(name) > LONG_NAME_CHARS:
+                item.setToolTip(0, plain_tooltip(name))  # the column clips long names
             # Store the row label: extensions are not unique, so they cannot be
             # used to look the contact up again.
             item.setData(0, Qt.ItemDataRole.UserRole, int(index))
             items.append(item)
         self.tree.addTopLevelItems(items)
         self.tree.setUpdatesEnabled(True)
+        if items:
+            self.results_stack.setCurrentIndex(0)
+        else:
+            self._show_empty_state(term)
 
     def _open_first_result(self) -> None:
         if self.tree.topLevelItemCount():
@@ -453,7 +514,7 @@ class PhoneDirectoryApp(QMainWindow):
 
     def _animate_geometry(self, end: QRect, on_finished) -> None:
         self.animation = QPropertyAnimation(self, b"geometry", self)
-        self.animation.setDuration(ANIMATION_MS)
+        self.animation.setDuration(config.animation_ms(ANIMATION_MS))
         self.animation.setStartValue(self.geometry())
         self.animation.setEndValue(end)
         self.animation.setEasingCurve(QEasingCurve.Type.OutCubic)

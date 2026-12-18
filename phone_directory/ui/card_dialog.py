@@ -19,6 +19,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from PyQt6.QtCore import (
+    QEasingCurve,
     QMarginsF,
     QPoint,
     QPropertyAnimation,
@@ -207,7 +208,8 @@ class SlideMenu(QFrame):
     def toggle(self) -> None:
         self.is_open = not self.is_open
         self._animation = QPropertyAnimation(self, b"pos", self)
-        self._animation.setDuration(70)
+        self._animation.setDuration(config.animation_ms(70))
+        self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._animation.setStartValue(self.pos())
         target_y = self.open_y if self.is_open else self.closed_y
         self._animation.setEndValue(QPoint(self.x(), target_y))
@@ -222,6 +224,7 @@ def _menu_button(
     button.setFixedSize(7 * P, 3 * P)
     button.move(0, y)
     button.setToolTip(tooltip)
+    button.setAccessibleName(tooltip)  # icon-only buttons need a name for screen readers
     button.setCursor(Qt.CursorShape.PointingHandCursor)
     if icon:
         button.setIcon(QIcon(config.icon(icon)))
@@ -250,6 +253,7 @@ class BusinessCardDialog(QDialog):
             }}
             #bottomButtons:hover {{ background-color: {C.BUTTON_HOVER}; }}
             #bottomButtons:pressed {{ background-color: {C.BUTTON_PRESSED}; }}
+            #bottomButtons:focus {{ border: 2px solid white; }}
             QToolTip {{ color: white; background-color: {C.TOOLTIP}; }}
         """)
         self.setFixedSize(38 * P, 32 * P)
@@ -305,9 +309,10 @@ class BusinessCardDialog(QDialog):
         size = (P // 2) * 3
         close_button.setFixedSize(size, size)
         close_button.setToolTip("Close (Esc)")
+        close_button.setAccessibleName("Close")
         close_button.setStyleSheet(f"""
             QPushButton {{
-                font-family: "Segoe UI"; background-color: lightgray; color: white;
+                font-family: "Segoe UI"; background-color: lightgray; color: {C.TEXT_DARK};
                 border: none; border-radius: {size // 2}px; font-size: {(P // 3) * 2}px;
             }}
             QPushButton:hover {{ background-color: {C.SURFACE}; }}
@@ -394,6 +399,7 @@ class BusinessCardDialog(QDialog):
         self.share_button.setFixedSize(7 * P, 5 * P)
         self.share_button.move(11 * P, 18 * P)
         self.share_button.setToolTip("Share (open as image)")
+        self.share_button.setAccessibleName("Share")
         self.share_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.share_button.setStyleSheet(f"""
             QPushButton {{

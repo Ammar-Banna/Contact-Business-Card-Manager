@@ -1,0 +1,155 @@
+"""Usability and accessibility checks, including edge-case data."""
+
+import pytest
+
+pytest.importorskip("PyQt6.QtWidgets")
+
+from PyQt6.QtWidgets import QLabel, QPushButton  # noqa: E402
+
+from phone_directory import config  # noqa: E402
+from phone_directory.config import Colors as C  # noqa: E402
+from phone_directory.ui.card_dialog import BusinessCardDialog  # noqa: E402
+from tests.test_ui import wait_for  # noqa: E402
+
+
+# ---------------------------------------------------------------- contrast
+def luminance(hex_color: str) -> float:
+    channels = [int(hex_color.lstrip("#")[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def contrast(a: str, b: str) -> float:
+    hi, lo = sorted((luminance(a), luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+@pytest.mark.parametrize(
+    ("name", "foreground", "background", "minimum"),
+    [
+        ("footer text", C.MUTED_TEXT, C.SURFACE_LIGHT, 4.5),
+        ("minimize button", C.MUTED_TEXT, C.SURFACE_BUTTON, 4.5),
+        ("search placeholder", C.PLACEHOLDER, "#ffffff", 4.5),
+        ("title text", C.TEXT_DARK, C.BACKGROUND, 4.5),
+        ("list text", C.TEXT_DARK, "#ffffff", 4.5),
+        ("list selected", "#ffffff", C.PRIMARY, 4.5),
+        ("card text", C.PRIMARY, "#ffffff", 4.5),
+        ("card footer", "#ffffff", C.PRIMARY, 4.5),
+        ("menu button", "#ffffff", C.BUTTON, 4.5),
+        ("menu button hover", "#ffffff", C.BUTTON_HOVER, 4.5),
+        ("close hover", "#ffffff", C.PRIMARY_HOVER, 4.5),
+        ("card close glyph", C.TEXT_DARK, "#d3d3d3", 4.5),
+        ("tooltip", "#ffffff", C.TOOLTIP, 4.5),
+        ("scrollbar handle", C.MUTED, "#ffffff", 3.0),
+    ],
+)
+def test_color_contrast_meets_wcag_aa(name, foreground, background, minimum):
+    assert contrast(foreground, background) >= minimum, name
+
+
+# ------------------------------------------------------------- empty states
+@pytest.fixture
+def window(qapp, monkeypatch, tmp_path):
+    from phone_directory.ui.main_window import PhoneDirectoryApp
+
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "p.csv").write_text(
+        "Name,Email\nAli,ali@x.com\n" + "Z" * 80 + ",long@x.com\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(config, "DATA_DIR", data)
+    win = PhoneDirectoryApp()
+    wait_for(win.loading_thread)
+    qapp.processEvents()
+    yield win
+    win.close()
+
+
+def test_no_results_explains_and_offers_a_way_out(window):
+    window.search_entry.setText("zzzz-nobody")
+    assert window.results_stack.currentIndex() == 1
+    assert "zzzz-nobody" in window.empty_title.text()
+    assert not window.clear_search_button.isHidden()
+    window.clear_search_button.click()
+    assert window.results_stack.currentIndex() == 0
+    assert window.tree.topLevelItemCount() == 2
+
+
+def test_hostile_search_text_is_shown_literally(window):
+    from PyQt6.QtCore import Qt
+
+    window.search_entry.setText("<b>x</b>")
+    assert window.empty_title.textFormat() == Qt.TextFormat.PlainText
+
+
+def test_empty_directory_tells_the_user_how_to_import(window):
+    import pandas as pd
+
+    window.df = pd.DataFrame(columns=["Name", "Number", "Email", "Phone", "Department"])
+    window.update_tree()
+    assert window.results_stack.currentIndex() == 1
+    assert "No contacts yet" in window.empty_title.text()
+    assert "import" in window.empty_hint.text().lower()
+    assert window.clear_search_button.isHidden()
+
+
+def test_long_names_get_a_tooltip_with_the_full_name(window):
+    items = [window.tree.topLevelItem(i) for i in range(window.tree.topLevelItemCount())]
+    by_name = {i.text(0): i for i in items}
+    assert by_name["Ali"].toolTip(0) == ""
+    assert "Z" * 80 in by_name["Z" * 80].toolTip(0)
+
+
+def test_icon_only_buttons_have_accessible_names(window):
+    names = {b.accessibleName() for b in window.findChildren(QPushButton)}
+    assert {"Import contacts", "Minimize", "Close"} <= names
+    assert window.search_entry.accessibleName() == "Search contacts"
+
+
+def test_every_card_button_has_an_accessible_name(qapp):
+    dialog = BusinessCardDialog({"Name": "A", "Email": "a@x.com"})
+    unnamed = [b for b in dialog.findChildren(QPushButton) if not b.accessibleName()]
+    assert unnamed == []
+    dialog.close()
+
+
+# --------------------------------------------------------------- edge data
+LONG_ARABIC = "عبدالرحمن بن محمد بن عبدالله بن سليمان الراشد القحطاني العتيبي الدوسري"
+
+
+@pytest.mark.parametrize(
+    "contact",
+    [
+        {"Name": LONG_ARABIC, "Email": "a@x.com", "Phone": "+966 50 111 2222", "Department": "قسم"},
+        {
+            "Name": "N" * 256,
+            "Email": "e" * 200 + "@x.com",
+            "Phone": "9" * 60,
+            "Department": "D" * 256,
+        },
+        {"Name": "", "Email": "", "Phone": "", "Department": "", "Number": ""},
+        {"Name": "Ünïcödé Ñame 日本語 😀", "Email": "u@x.com", "Number": "12"},
+    ],
+    ids=["long-arabic", "max-length", "all-empty", "unicode"],
+)
+def test_card_never_overflows_with_extreme_data(qapp, contact):
+    dialog = BusinessCardDialog(contact)
+    right_limit = dialog.card.width()
+    for label in dialog.card.findChildren(QLabel):
+        if label.text():
+            assert label.geometry().right() <= right_limit, label.text()
+    assert not dialog.card_image().isNull()
+    dialog.close()
+
+
+# ------------------------------------------------------------------ motion
+def test_reduced_motion_disables_animation(monkeypatch):
+    assert config.animation_ms(250) == 250
+    monkeypatch.setenv("PHONE_DIRECTORY_REDUCE_MOTION", "1")
+    assert config.animation_ms(250) == 0
+
+
+def test_animations_stay_under_300ms():
+    from phone_directory.ui import main_window
+
+    assert main_window.ANIMATION_MS < 300

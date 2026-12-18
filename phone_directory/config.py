@@ -38,6 +38,16 @@ FONTS_DIR = ASSETS_DIR / "fonts"
 DATA_DIR = _data_root() / "data"
 
 
+def reduce_motion() -> bool:
+    """True when animations should be skipped (``PHONE_DIRECTORY_REDUCE_MOTION=1``)."""
+    return os.environ.get("PHONE_DIRECTORY_REDUCE_MOTION", "").lower() in ("1", "true", "yes")
+
+
+def animation_ms(milliseconds: int) -> int:
+    """Animation length, or 0 when the user prefers reduced motion."""
+    return 0 if reduce_motion() else milliseconds
+
+
 def state_dir() -> Path:
     """Per-user folder for the log file and the single-instance lock (never shared)."""
     slug = "phone-directory"
@@ -91,7 +101,9 @@ class Colors:
     BUTTON_HOVER = "#9c321e"
     BUTTON_PRESSED = "#6c321e"
     TEXT_DARK = "#340B01"
-    MUTED = "#7f8c8d"
+    MUTED = "#7f8c8d"  # decoration only (scrollbar); too light for text
+    MUTED_TEXT = "#545c5d"  # >= 4.5:1 on every surface it is used on
+    PLACEHOLDER = "#6b6b6b"
     BACKGROUND = "#f0f0f0"
     SURFACE = "#e0e0e0"
     SURFACE_LIGHT = "#ecf0f1"

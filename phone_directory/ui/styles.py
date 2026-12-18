@@ -7,6 +7,9 @@ PROGRESS_BAR = f"""
     QProgressBar::chunk {{ background-color: {C.PRIMARY}; border-radius: 2px; }}
 """
 
+EMPTY_TITLE = f"color: {C.TEXT_DARK}; font-size: 20px; font-weight: bold;"
+EMPTY_HINT = f"color: {C.MUTED_TEXT}; font-size: 15px;"
+
 SPLASH_TITLE = f"color: {C.PRIMARY}; font-size: 24px; font-weight: bold; margin: 12px 0;"
 
 SPLASH_MESSAGE = f"color: {C.PRIMARY}; font-size: 14px; padding: 10px;"
@@ -26,7 +29,7 @@ TITLE_BANNER = f"""
 FOOTER = f"""
     QLabel {{
         background-color: {C.SURFACE_LIGHT};
-        color: {C.MUTED};
+        color: {C.MUTED_TEXT};
         font-size: 16px;
         border-radius: 10px;
         padding: 8px;
@@ -46,24 +49,30 @@ _TITLE_BUTTON = """
         font-size: 13px;
     }}
     QPushButton:hover {{ background-color: {hover}; }}
+    QPushButton:focus {{ border: 2px solid {focus}; }}
 """
 
-MINIMIZE_BUTTON = _TITLE_BUTTON.format(bg=C.SURFACE_BUTTON, fg=C.MUTED, hover=C.SURFACE)
-CLOSE_BUTTON = _TITLE_BUTTON.format(bg=C.PRIMARY, fg="white", hover=C.PRIMARY_HOVER)
+MINIMIZE_BUTTON = _TITLE_BUTTON.format(
+    bg=C.SURFACE_BUTTON, fg=C.MUTED_TEXT, hover=C.SURFACE, focus=C.TEXT_DARK
+)
+CLOSE_BUTTON = _TITLE_BUTTON.format(
+    bg=C.PRIMARY, fg="white", hover=C.PRIMARY_HOVER, focus=C.TEXT_DARK
+)
 
 SEARCH_FRAME = f"""
     QFrame {{ background-color: {C.SURFACE}; border-radius: 20px; padding: 5px; }}
 """
 
-SEARCH_INPUT = """
-    QLineEdit {
+SEARCH_INPUT = f"""
+    QLineEdit:focus {{ border: 2px solid {C.PRIMARY}; }}
+    QLineEdit {{
         border: none;
         border-radius: 15px;
         padding: 8px;
         font-size: 18px;
         background-color: white;
         color: black;
-    }
+    }}
 """
 
 RESULTS_TREE = f"""
@@ -77,6 +86,7 @@ RESULTS_TREE = f"""
         outline: none;
     }}
     QTreeWidget::item {{ height: 35px; padding: 5px; border-bottom: 1px solid {C.BACKGROUND}; }}
+    QTreeWidget:focus {{ border: 2px solid {C.PRIMARY}; }}
     QTreeWidget::item:hover, QTreeWidget::item:selected {{
         background-color: {C.PRIMARY};
         color: white;
