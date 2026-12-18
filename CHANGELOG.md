@@ -3,6 +3,26 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- **Multiple sources**: Excel, CSV, vCard and JSON, merged and de-duplicated; import with the
+  **+** button or drag and drop; `PHONE_DIRECTORY_SOURCES`, `PHONE_DIRECTORY_MAX_MB`.
+- Protection against hostile files (XML/zip bombs, size and row limits) and hostile text
+  (rich-text and mail-header injection, bidi characters, predictable temp files).
+- Reliability: retries while a file is mid-save, rotating log file, crash handler,
+  single instance per user, loading continues when one source fails.
+- Accessibility: focus outlines, accessible names, WCAG AA contrast, empty-state page,
+  `PHONE_DIRECTORY_REDUCE_MOTION`.
+- Search debounce and a 20,000-row list cap; tested up to 300,000 contacts.
+- CI on Windows and macOS, dependency audit, Dependabot, tag-triggered Windows release build.
+- `SECURITY.md`, `docs/VERIFICATION.md`.
+
+### Changed
+- Only `Name` is required now; column names are matched by alias (English/Arabic).
+- `card_dialog.py` split into `widgets.py`, `card_output.py` and the dialog (no behaviour change).
+- Logo reduced from several MB to 70 KB.
+
 ## [1.1.0] - 2026-12-12
 
 ### Fixed

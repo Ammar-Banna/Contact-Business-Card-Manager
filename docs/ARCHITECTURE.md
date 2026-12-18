@@ -7,59 +7,65 @@ Phone Directory is a small PyQt6 desktop app. The code is split so that
 
 ```
 phone_directory/
-├── __init__.py          # version and app name
-├── __main__.py          # python -m phone_directory
-├── app.py               # QApplication setup: logging, style, font, main()
-├── config.py            # paths, brand colours, constants
-├── core/
-│   ├── directory.py     # load, clean, validate and search the spreadsheet (no Qt)
-│   └── loader_thread.py # QThread that runs directory.load_directory()
+├── app.py               # QApplication, logging, crash hook, single-instance lock
+├── config.py            # paths, colours, environment settings
+├── core/                # no Qt
+│   ├── directory.py     # clean, map columns, merge, de-duplicate, search
+│   ├── importer.py      # validate then copy imported files
+│   ├── loader_thread.py # QThread: load all sources, with retries
+│   └── sources/         # one reader per format + discovery and limits
 ├── ui/
-│   ├── main_window.py   # splash screen, search box, results list, minimize bar
-│   ├── card_dialog.py   # business card, slide-out menus, print/export/share
-│   └── styles.py        # Qt style sheets for the main window
-└── utils/
-    └── helpers.py       # small pure helpers
+│   ├── main_window.py   # splash, search, list, empty state, minimize bar, drag-and-drop
+│   ├── card_dialog.py   # business card layout and actions
+│   ├── card_output.py   # render to image, print, PDF
+│   ├── widgets.py       # SlideMenu, ImageWidget, ClickableLabel, helpers
+│   └── styles.py        # style sheets
+└── utils/helpers.py
 ```
+
+Rule: `core/` never imports Qt, so it can be tested and reused without a display.
 
 ## Startup and data flow
 
 ```mermaid
 sequenceDiagram
-    participant Main as main.py
     participant App as app.py
     participant Win as MainWindow
     participant Thread as LoadingThread
+    participant Src as core/sources
     participant Dir as core/directory.py
 
-    Main->>App: main()
-    App->>App: create QApplication, load font, set style
+    App->>App: logging, crash hook, single-instance lock
     App->>Win: PhoneDirectoryApp()
-    Win->>Win: show splash screen
-    Win->>Thread: start()
-    Thread->>Dir: load_directory(DATA_FILE)
-    Dir-->>Thread: cleaned DataFrame / DirectoryError
-    Thread-->>Win: loading_complete(df) / error_occurred(msg)
-    Win->>Win: build main UI, fill results list
+    Win->>Thread: start(locations)
+    Thread->>Src: load_all(locations)
+    Src->>Dir: normalize each file
+    Dir->>Dir: merge_contacts (de-duplicate, sort)
+    Thread-->>Win: loading_complete(LoadResult)
+    Win->>Win: fill list, update status
 ```
 
 ## Live reload
 
-A `QFileSystemWatcher` watches the workbook. Excel saves by *replacing* the
-file, which removes it from the watcher, so the path is re-added after each
-change. Changes are debounced (800 ms) and loaded on the same background
-thread. If a reload fails, the last good data stays on screen and the footer
+A `QFileSystemWatcher` watches every source file and the data folder. Excel saves by *replacing*
+the file, so paths are re-added after each change. Changes are debounced (800 ms). A file caught
+mid-save is retried twice. If everything fails the last good data stays on screen and the footer
 shows the error.
 
 ```mermaid
 flowchart LR
-    A[Excel file saved] --> B[fileChanged]
-    B --> C[re-watch path]
+    A[File saved or added] --> B[fileChanged / directoryChanged]
+    B --> C[re-watch paths]
     C --> D[debounce 800 ms]
-    D --> E[LoadingThread]
-    E -->|ok| F[refresh list<br/>'Reloaded N contacts']
-    E -->|error| G[keep old data<br/>'Reload failed: ...']
+    D --> E[LoadingThread, retries]
+    E -->|ok| F[refresh list]
+    E -->|error| G[keep old data, show error]
 ```
+
+## Scale
+
+Search runs 150 ms after the last keystroke, and the list shows at most 20,000 rows with a
+"type to narrow" note. Measured limits are in [VERIFICATION.md](VERIFICATION.md).
 
 ## Business card layout
 
