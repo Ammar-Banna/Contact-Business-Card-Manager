@@ -11,7 +11,9 @@ slide down when their button is clicked.
 
 from __future__ import annotations
 
+import atexit
 import logging
+import shutil
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -54,7 +56,7 @@ from PyQt6.QtWidgets import (
 
 from phone_directory import config
 from phone_directory.config import Colors as C
-from phone_directory.utils.helpers import digits_only
+from phone_directory.utils.helpers import digits_only, is_valid_email, plain_tooltip
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +97,26 @@ class ClickableLabel(QLabel):
             super().mousePressEvent(event)
 
 
+_temp_dirs: list[Path] = []
+
+
+def _private_temp_dir() -> Path:
+    """A new temp folder only the current user can enter, removed when the app exits.
+
+    A fixed file name in the shared temp folder could be pre-created by another user
+    (as a symlink, for instance) or collide with a second running copy of the app.
+    """
+    folder = Path(tempfile.mkdtemp(prefix="phone-directory-"))  # created with mode 0700
+    _temp_dirs.append(folder)
+    return folder
+
+
+@atexit.register
+def _remove_temp_dirs() -> None:
+    for folder in _temp_dirs:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 class ImageWidget(QWidget):
     """Paint a pixmap scaled to the widget at the target device's resolution.
 
@@ -126,6 +148,7 @@ def fit_text(
     If the text is still too wide at *min_px* it is elided with "..." and the
     full value is kept in the tooltip.
     """
+    label.setTextFormat(Qt.TextFormat.PlainText)  # contact data is never HTML
     font = QFont(QApplication.font())
     font.setBold(bold)
     for px in range(size_px, min_px - 1, -1):
@@ -135,7 +158,7 @@ def fit_text(
     metrics = QFontMetrics(font)
     shown = metrics.elidedText(text, Qt.TextElideMode.ElideRight, max_width)
     if shown != text:
-        label.setToolTip(text)
+        label.setToolTip(plain_tooltip(text))
     label.setFont(font)
     label.setText(shown)
     label.adjustSize()
@@ -308,7 +331,12 @@ class BusinessCardDialog(QDialog):
         y = name_label.y() + name_label.height() + P
         extension = self.data.get("Number", "")
         rows = [
-            ("email_icon.png", self.email, "Send an email", self.open_email),
+            (
+                "email_icon.png",
+                self.email,
+                "Send an email",
+                self.open_email if is_valid_email(self.email) else None,
+            ),
             ("phone_icon.png", self.mobile, "Open a WhatsApp chat", self.open_whatsapp),
             (
                 "telephone_icon.png",
@@ -461,6 +489,9 @@ class BusinessCardDialog(QDialog):
 
     # ----------------------------------------------------------------- actions
     def open_email(self) -> None:
+        # Only a plain address is passed on: "?bcc=..." would silently add mail headers.
+        if not is_valid_email(self.email):
+            return
         QDesktopServices.openUrl(QUrl(f"mailto:{self.email}"))
         self.close()
 
@@ -487,8 +518,8 @@ class BusinessCardDialog(QDialog):
             QMessageBox.critical(self, "Printing Error", f"Could not print the card:\n{exc}")
 
     def share_card(self) -> None:
-        """Save the card as a PNG in the temp folder and open it with the default app."""
-        path = Path(tempfile.gettempdir()) / "business_card_share.png"
+        """Save the card as a PNG in a private temp folder and open it with the default app."""
+        path = _private_temp_dir() / "business_card.png"
         if not self.card_image().save(str(path), "PNG"):
             QMessageBox.critical(self, "Error", "Could not create the image to share.")
             return

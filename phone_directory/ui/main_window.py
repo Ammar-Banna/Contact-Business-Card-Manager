@@ -45,6 +45,7 @@ from phone_directory.core.sources import (
 )
 from phone_directory.ui import styles
 from phone_directory.ui.card_dialog import BusinessCardDialog
+from phone_directory.utils.helpers import plain_tooltip
 
 logger = logging.getLogger(__name__)
 
@@ -124,6 +125,7 @@ class PhoneDirectoryApp(QMainWindow):
         layout.addWidget(self.progress_bar, alignment=Qt.AlignmentFlag.AlignCenter)
 
         self.splash_message = QLabel()
+        self.splash_message.setTextFormat(Qt.TextFormat.PlainText)  # file names are data
         self.splash_message.setWordWrap(True)
         self.splash_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.splash_message.setStyleSheet(styles.SPLASH_MESSAGE)
@@ -212,7 +214,7 @@ class PhoneDirectoryApp(QMainWindow):
     def _show_default_status(self) -> None:
         self.status_label.setText(self._status_text())
         failed = [f"{s.path.name}: {s.error}" for s in self.sources if s.error]
-        self.status_label.setToolTip("\n".join(failed))
+        self.status_label.setToolTip(plain_tooltip("\n".join(failed)) if failed else "")
 
     def show_status(self, text: str, timeout_ms: int | None = None) -> None:
         """Show *text* in the footer; restore the default text after *timeout_ms*."""
@@ -293,6 +295,7 @@ class PhoneDirectoryApp(QMainWindow):
 
         self.status_label = QLabel()
         self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.status_label.setTextFormat(Qt.TextFormat.PlainText)
         self.status_label.setWordWrap(True)
         self.status_label.setStyleSheet(styles.FOOTER)
         content_layout.addWidget(self.status_label)
@@ -432,7 +435,7 @@ class PhoneDirectoryApp(QMainWindow):
             logger.warning("Row %s no longer exists; refreshing the list", index)
             self.update_tree()
             return
-        logger.debug("Opening card for %s", data.get("Name"))
+        logger.debug("Opening a contact card (row %s)", index)
         BusinessCardDialog(data, self).exec()
 
     def closeEvent(self, event):  # noqa: N802
