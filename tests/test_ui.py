@@ -45,10 +45,9 @@ def test_main_window_loads_and_searches(qapp):
 
 
 def test_missing_file_shows_error(qapp, monkeypatch, tmp_path):
-    from phone_directory import config
     from phone_directory.ui.main_window import PhoneDirectoryApp
 
-    monkeypatch.setattr(config, "DATA_FILE", tmp_path / "missing.xlsx")
+    monkeypatch.setenv("PHONE_DIRECTORY_SOURCES", str(tmp_path / "missing.xlsx"))
     window = PhoneDirectoryApp()
     wait_for(window.loading_thread)
     qapp.processEvents()
@@ -104,8 +103,8 @@ def test_reload_after_file_changes(qapp, monkeypatch, tmp_path):
     from phone_directory.ui.main_window import PhoneDirectoryApp
 
     path = tmp_path / "directory.xlsx"
-    shutil.copy(config.DATA_FILE, path)
-    monkeypatch.setattr(config, "DATA_FILE", path)
+    shutil.copy(config.DATA_DIR / "Phone directory.xlsx", path)
+    monkeypatch.setenv("PHONE_DIRECTORY_SOURCES", str(path))
 
     window = PhoneDirectoryApp()
     wait_for(window.loading_thread)
@@ -135,3 +134,48 @@ def test_landline_text(monkeypatch):
     assert landline_text("") == ""
     monkeypatch.setattr(config, "LANDLINE_PREFIX", "+1 555 010 ")
     assert landline_text("5803") == "+1 555 010 5803"
+
+
+def test_import_adds_a_second_source_and_reloads(qapp, monkeypatch, tmp_path):
+    from phone_directory import config
+    from phone_directory.ui.main_window import PhoneDirectoryApp
+
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "first.csv").write_text("Name,Email\nAli,ali@x.com\n", encoding="utf-8")
+    incoming = tmp_path / "incoming.vcf"
+    incoming.write_text("BEGIN:VCARD\nFN:Sara\nEMAIL:sara@x.com\nEND:VCARD\n", encoding="utf-8")
+    monkeypatch.setattr(config, "DATA_DIR", data)
+
+    window = PhoneDirectoryApp()
+    wait_for(window.loading_thread)
+    qapp.processEvents()
+    assert window.tree.topLevelItemCount() == 1
+
+    window.import_paths([str(incoming)])
+    wait_for(window.loading_thread)
+    qapp.processEvents()
+    assert window.tree.topLevelItemCount() == 2
+    assert "2 sources" in window._status_text()
+    assert (data / "incoming.vcf").exists()
+    window.close()
+
+
+def test_rejected_import_reports_and_changes_nothing(qapp, monkeypatch, tmp_path):
+    from phone_directory import config
+    from phone_directory.ui.main_window import PhoneDirectoryApp
+
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "first.csv").write_text("Name,Email\nAli,ali@x.com\n", encoding="utf-8")
+    bad = tmp_path / "bad.json"
+    bad.write_text("{nope", encoding="utf-8")
+    monkeypatch.setattr(config, "DATA_DIR", data)
+
+    window = PhoneDirectoryApp()
+    wait_for(window.loading_thread)
+    qapp.processEvents()
+    window.import_paths([str(bad)])
+    assert window.status_label.text().startswith("Import failed")
+    assert [p.name for p in data.iterdir()] == ["first.csv"]
+    window.close()

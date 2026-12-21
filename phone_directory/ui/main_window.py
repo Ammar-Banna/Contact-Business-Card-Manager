@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 import pandas as pd
 from PyQt6.QtCore import (
@@ -13,9 +14,10 @@ from PyQt6.QtCore import (
     Qt,
     QTimer,
 )
-from PyQt6.QtGui import QIcon, QKeySequence, QPixmap, QShortcut
+from PyQt6.QtGui import QColor, QIcon, QKeySequence, QPalette, QShortcut
 from PyQt6.QtWidgets import (
     QApplication,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -24,6 +26,7 @@ from PyQt6.QtWidgets import (
     QMainWindow,
     QProgressBar,
     QPushButton,
+    QStackedWidget,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -32,35 +35,33 @@ from PyQt6.QtWidgets import (
 
 from phone_directory import __app_name__, config
 from phone_directory.core.directory import contact_at, filter_contacts
+from phone_directory.core.importer import import_files
 from phone_directory.core.loader_thread import LoadingThread
+from phone_directory.core.sources import (
+    SUPPORTED_SUFFIXES,
+    LoadResult,
+    SourceInfo,
+    discover,
+    is_supported,
+)
 from phone_directory.ui import styles
 from phone_directory.ui.card_dialog import BusinessCardDialog
+from phone_directory.ui.widgets import image_label
+from phone_directory.utils.helpers import plain_tooltip
 
 logger = logging.getLogger(__name__)
 
 TITLE_BAR_HEIGHT = 30
-ANIMATION_MS = 300
+ANIMATION_MS = 250  # keep every animation under 300 ms
+#: Above this many contacts, typing in the search box waits for a short pause before
+#: filtering, and the list shows at most MAX_LIST_ROWS rows (search still covers everyone).
+#: Measured: at 200,000 contacts a keystroke took ~110 ms and a full list ~700 ms.
+LARGE_DIRECTORY = 20_000
+MAX_LIST_ROWS = 20_000
+SEARCH_DEBOUNCE_MS = 150
+LONG_NAME_CHARS = 22  # names longer than this get a tooltip (the column is 260 px)
 RELOAD_DEBOUNCE_MS = 800
 STATUS_TIMEOUT_MS = 3000
-
-
-def image_label(path: str, size: tuple[int, int], fallback: str = "") -> QLabel:
-    """Return a label showing the image at *path* scaled to *size*.
-
-    ``QPixmap`` does not raise on a missing file, it returns a null pixmap, so
-    that is checked explicitly and *fallback* text is shown instead.
-    """
-    label = QLabel()
-    pixmap = QPixmap(path)
-    if pixmap.isNull():
-        logger.warning("Image not found: %s", path)
-        label.setText(fallback)
-        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    else:
-        label.setPixmap(pixmap)
-        label.setScaledContents(True)
-        label.setFixedSize(*size)
-    return label
 
 
 class PhoneDirectoryApp(QMainWindow):
@@ -69,6 +70,8 @@ class PhoneDirectoryApp(QMainWindow):
     def __init__(self):
         super().__init__()
         self.df: pd.DataFrame | None = None
+        self.sources: list[SourceInfo] = []
+        self._list_note = ""
         self.main_widget: QWidget | None = None
         self.is_minimized = False
         self.original_geometry: QRect | None = None
@@ -79,6 +82,7 @@ class PhoneDirectoryApp(QMainWindow):
         self.setWindowIcon(QIcon(str(config.APP_ICON_FILE)))
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
         self.setStyleSheet(f"background-color: {config.Colors.BACKGROUND};")
+        self.setAcceptDrops(True)  # drop contact files on the window to import them
 
         self.screen_area = QApplication.primaryScreen().availableGeometry()
         self.setFixedWidth(config.WINDOW_WIDTH)
@@ -112,6 +116,7 @@ class PhoneDirectoryApp(QMainWindow):
         layout.addWidget(self.progress_bar, alignment=Qt.AlignmentFlag.AlignCenter)
 
         self.splash_message = QLabel()
+        self.splash_message.setTextFormat(Qt.TextFormat.PlainText)  # file names are data
         self.splash_message.setWordWrap(True)
         self.splash_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.splash_message.setStyleSheet(styles.SPLASH_MESSAGE)
@@ -122,32 +127,38 @@ class PhoneDirectoryApp(QMainWindow):
 
     # ----------------------------------------------------------------- loading
     def _init_file_watcher(self) -> None:
-        """Reload automatically when the spreadsheet is saved."""
+        """Reload automatically when a contact file is saved, added or removed."""
         self.watcher = QFileSystemWatcher(self)
         self._ensure_watched()
         self.reload_timer = QTimer(self, singleShot=True, interval=RELOAD_DEBOUNCE_MS)
         self.reload_timer.timeout.connect(self.load_directory)
         self.watcher.fileChanged.connect(self._on_file_changed)
+        self.watcher.directoryChanged.connect(self._on_file_changed)
 
     def _ensure_watched(self) -> None:
-        # Excel saves by replacing the file, which drops it from the watcher.
-        path = str(config.DATA_FILE)
-        if path not in self.watcher.files() and config.DATA_FILE.exists():
-            self.watcher.addPath(path)
+        """Watch every source file and folder. Excel saves by replacing the file, which
+        drops it from the watcher, so this runs again after every change."""
+        locations = config.source_locations()
+        files, _ = discover(locations)
+        wanted = {str(p) for p in files} | {str(p) for p in locations if p.is_dir()}
+        known = set(self.watcher.files()) | set(self.watcher.directories())
+        missing = sorted(wanted - known)
+        if missing:
+            self.watcher.addPaths(missing)
 
     def _on_file_changed(self, _path: str) -> None:
         self._ensure_watched()
         self.reload_timer.start()
 
     def load_directory(self) -> None:
-        """(Re)load the spreadsheet in a background thread."""
+        """(Re)load all contact sources in a background thread."""
         if self.loading_thread is not None and self.loading_thread.isRunning():
             self.reload_timer.start()  # try again once the current load is done
             return
         self._ensure_watched()
         if self.loading_thread is not None:
             self.loading_thread.deleteLater()
-        self.loading_thread = LoadingThread(config.DATA_FILE, self)
+        self.loading_thread = LoadingThread(config.source_locations(), self)
         self.loading_thread.progress_updated.connect(self._on_progress)
         self.loading_thread.loading_complete.connect(self._on_loaded)
         self.loading_thread.error_occurred.connect(self._on_load_error)
@@ -158,29 +169,45 @@ class PhoneDirectoryApp(QMainWindow):
         if self.main_widget is None:
             self.progress_bar.setValue(value)
 
-    def _on_loaded(self, df: pd.DataFrame) -> None:
-        self.df = df
-        if self.main_widget is None:
+    def _on_loaded(self, result: LoadResult) -> None:
+        self.df = result.df
+        self.sources = result.sources
+        first_load = self.main_widget is None
+        if first_load:
             self._init_main_ui()
             self.splash_widget.deleteLater()
             self.setCentralWidget(self.main_widget)
-        else:
-            self.show_status(f"Reloaded {len(df)} contacts", timeout_ms=STATUS_TIMEOUT_MS)
-            self.update_tree()
-            return
         self.update_tree()
-        self._show_default_status()
+        if first_load:
+            self._show_default_status()
+        else:
+            self.show_status(f"Reloaded {len(result.df)} contacts", timeout_ms=STATUS_TIMEOUT_MS)
 
     def _on_load_error(self, message: str) -> None:
         if self.main_widget is None:
-            self.splash_message.setText(f"{message}\n\nPress Esc to close.")
+            self.splash_message.setText(
+                f"{message}\n\nDrop a contacts file here to import it, or press Esc to close."
+            )
         else:
             # Keep showing the last good data; just report the problem.
             self.show_status(f"Reload failed: {message}")
 
-    def _show_default_status(self) -> None:
+    def _status_text(self) -> str:
+        if self._list_note:
+            return self._list_note
         count = 0 if self.df is None else len(self.df)
-        self.status_label.setText(f"{count} contacts")
+        text = f"{count} contacts"
+        if len(self.sources) > 1:
+            text += f" · {len(self.sources)} sources"
+        failed = [s for s in self.sources if s.error]
+        if failed:
+            text += f" · {len(failed)} failed"
+        return text
+
+    def _show_default_status(self) -> None:
+        self.status_label.setText(self._status_text())
+        failed = [f"{s.path.name}: {s.error}" for s in self.sources if s.error]
+        self.status_label.setToolTip(plain_tooltip("\n".join(failed)) if failed else "")
 
     def show_status(self, text: str, timeout_ms: int | None = None) -> None:
         """Show *text* in the footer; restore the default text after *timeout_ms*."""
@@ -189,6 +216,49 @@ class PhoneDirectoryApp(QMainWindow):
             self.status_timer.stop()
         else:
             self.status_timer.start(timeout_ms)
+
+    def _notify(self, text: str) -> None:
+        """Show a message in the footer, or on the splash screen before the list exists."""
+        if self.main_widget is None:
+            self.splash_message.setText(text)
+        else:
+            self.show_status(text, timeout_ms=STATUS_TIMEOUT_MS * 2)
+
+    # ------------------------------------------------------------------ import
+    def import_contacts(self) -> None:
+        """Pick contact files and copy them into the data folder."""
+        patterns = " ".join(f"*{suffix}" for suffix in SUPPORTED_SUFFIXES)
+        paths, _ = QFileDialog.getOpenFileNames(
+            self, "Import contacts", "", f"Contact files ({patterns})"
+        )
+        if paths:
+            self.import_paths(paths)
+
+    def import_paths(self, paths: list[str]) -> None:
+        """Validate and copy *paths* into the data folder, then reload."""
+        result = import_files(paths, config.DATA_DIR)
+        if result.imported:
+            names = ", ".join(p.name for p in result.imported)
+            message = f"Imported {names}"
+            if result.rejected:
+                message += f" ({len(result.rejected)} rejected)"
+            self._notify(message)
+            self.load_directory()
+        elif result.rejected:
+            _, reason = result.rejected[0]
+            self._notify(f"Import failed: {reason}")
+
+    def dragEnterEvent(self, event):  # noqa: N802
+        if event.mimeData().hasUrls() and any(
+            u.isLocalFile() and is_supported(Path(u.toLocalFile())) for u in event.mimeData().urls()
+        ):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):  # noqa: N802
+        paths = [u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()]
+        if paths:
+            event.acceptProposedAction()
+            self.import_paths(paths)
 
     # ----------------------------------------------------------------- main UI
     def _init_main_ui(self) -> None:
@@ -218,6 +288,7 @@ class PhoneDirectoryApp(QMainWindow):
 
         self.status_label = QLabel()
         self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.status_label.setTextFormat(Qt.TextFormat.PlainText)
         self.status_label.setWordWrap(True)
         self.status_label.setStyleSheet(styles.FOOTER)
         content_layout.addWidget(self.status_label)
@@ -243,15 +314,25 @@ class PhoneDirectoryApp(QMainWindow):
         layout.addWidget(title_text)
         layout.addStretch()
 
+        import_button = QPushButton("+")
+        import_button.setAccessibleName("Import contacts")
+        import_button.setFixedSize(34, 22)
+        import_button.setToolTip("Import contacts (or drop files on the window)")
+        import_button.setStyleSheet(styles.MINIMIZE_BUTTON)
+        import_button.clicked.connect(self.import_contacts)
+        layout.addWidget(import_button)
+
         self.minimize_button = QPushButton("▼")
-        self.minimize_button.setFixedSize(30, 20)
+        self.minimize_button.setAccessibleName("Minimize")
+        self.minimize_button.setFixedSize(34, 22)
         self.minimize_button.setToolTip("Minimize to bar")
         self.minimize_button.setStyleSheet(styles.MINIMIZE_BUTTON)
         self.minimize_button.clicked.connect(self.toggle_minimized)
         layout.addWidget(self.minimize_button)
 
         close_button = QPushButton("✕")
-        close_button.setFixedSize(30, 20)
+        close_button.setAccessibleName("Close")
+        close_button.setFixedSize(34, 22)
         close_button.setToolTip("Close")
         close_button.setStyleSheet(styles.CLOSE_BUTTON)
         close_button.clicked.connect(self.close)
@@ -267,11 +348,17 @@ class PhoneDirectoryApp(QMainWindow):
         layout.setContentsMargins(1, 1, 1, 1)
 
         self.search_entry = QLineEdit()
-        self.search_entry.setPlaceholderText("Search by name or number...")
+        self.search_entry.setPlaceholderText("Search by name, number or e-mail...")
         self.search_entry.setFixedSize(290, 35)
         self.search_entry.setClearButtonEnabled(True)
+        self.search_entry.setAccessibleName("Search contacts")
+        palette = self.search_entry.palette()
+        palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(config.Colors.PLACEHOLDER))
+        self.search_entry.setPalette(palette)
         self.search_entry.setStyleSheet(styles.SEARCH_INPUT)
-        self.search_entry.textChanged.connect(self.update_tree)
+        self.search_timer = QTimer(self, singleShot=True, interval=SEARCH_DEBOUNCE_MS)
+        self.search_timer.timeout.connect(self.update_tree)
+        self.search_entry.textChanged.connect(self._on_search_text_changed)
         self.search_entry.returnPressed.connect(self._open_first_result)
         layout.addWidget(self.search_entry)
         layout.addStretch()
@@ -293,9 +380,54 @@ class PhoneDirectoryApp(QMainWindow):
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
         header.resizeSection(1, 50)
 
+        self.tree.setAccessibleName("Contacts")
         self.tree.setStyleSheet(styles.RESULTS_TREE)
         self.tree.itemClicked.connect(self.show_business_card)
-        content_layout.addWidget(self.tree, 1)
+
+        # Page 0: the list. Page 1: a message that says what to do when the list is empty.
+        self.results_stack = QStackedWidget()
+        self.results_stack.addWidget(self.tree)
+        self.results_stack.addWidget(self._create_empty_state())
+        content_layout.addWidget(self.results_stack, 1)
+
+    def _create_empty_state(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.setSpacing(8)
+        self.empty_title = QLabel()
+        self.empty_hint = QLabel()
+        for label, style in (
+            (self.empty_title, styles.EMPTY_TITLE),
+            (self.empty_hint, styles.EMPTY_HINT),
+        ):
+            label.setTextFormat(Qt.TextFormat.PlainText)  # shows the user's own search text
+            label.setWordWrap(True)
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label.setStyleSheet(style)
+            layout.addWidget(label)
+        self.clear_search_button = QPushButton("Clear search")
+        self.clear_search_button.setStyleSheet(styles.CLOSE_BUTTON)
+        self.clear_search_button.setFixedSize(120, 30)
+        self.clear_search_button.clicked.connect(self.search_entry.clear)
+        layout.addWidget(self.clear_search_button, alignment=Qt.AlignmentFlag.AlignCenter)
+        return page
+
+    def _show_empty_state(self, term: str) -> None:
+        if term:
+            shown = term if len(term) <= 40 else term[:40] + "..."
+            self.empty_title.setText(f"No results for \u201c{shown}\u201d")
+            self.empty_hint.setText(
+                "Check the spelling, or try part of a name, an extension or an e-mail."
+            )
+        else:
+            self.empty_title.setText("No contacts yet")
+            self.empty_hint.setText(
+                "Click + (or drop a file on this window) to import contacts from an "
+                "Excel, CSV, vCard or JSON file."
+            )
+        self.clear_search_button.setVisible(bool(term))
+        self.results_stack.setCurrentIndex(1)
 
     def _setup_shortcuts(self) -> None:
         """Keyboard shortcuts (copy/paste/select-all are built into QLineEdit)."""
@@ -318,7 +450,16 @@ class PhoneDirectoryApp(QMainWindow):
         if self.df is None or self.main_widget is None:
             return
 
-        results = filter_contacts(self.df, self.search_entry.text())
+        term = self.search_entry.text().strip()
+        results = filter_contacts(self.df, term)
+
+        total = len(results)
+        results = results.iloc[:MAX_LIST_ROWS]
+        self._list_note = (
+            f"Showing {MAX_LIST_ROWS:,} of {total:,} \u2014 type to narrow"
+            if total > MAX_LIST_ROWS
+            else ""
+        )
 
         self.tree.setUpdatesEnabled(False)
         self.tree.clear()
@@ -326,13 +467,27 @@ class PhoneDirectoryApp(QMainWindow):
         for index, name, number in zip(
             results.index, results["Name"], results["Number"], strict=True
         ):
-            item = QTreeWidgetItem([name, number])
+            item = QTreeWidgetItem([name, number or "–"])
+            if len(name) > LONG_NAME_CHARS:
+                item.setToolTip(0, plain_tooltip(name))  # the column clips long names
             # Store the row label: extensions are not unique, so they cannot be
             # used to look the contact up again.
             item.setData(0, Qt.ItemDataRole.UserRole, int(index))
             items.append(item)
         self.tree.addTopLevelItems(items)
         self.tree.setUpdatesEnabled(True)
+        if items:
+            self.results_stack.setCurrentIndex(0)
+        else:
+            self._show_empty_state(term)
+        if not self.status_timer.isActive():  # do not overwrite a timed message
+            self._show_default_status()
+
+    def _on_search_text_changed(self) -> None:
+        if self.df is not None and len(self.df) > LARGE_DIRECTORY:
+            self.search_timer.start()  # wait for a pause in typing
+        else:
+            self.update_tree()
 
     def _open_first_result(self) -> None:
         if self.tree.topLevelItemCount():
@@ -350,7 +505,7 @@ class PhoneDirectoryApp(QMainWindow):
             logger.warning("Row %s no longer exists; refreshing the list", index)
             self.update_tree()
             return
-        logger.debug("Opening card for %s", data.get("Name"))
+        logger.debug("Opening a contact card (row %s)", index)
         BusinessCardDialog(data, self).exec()
 
     def closeEvent(self, event):  # noqa: N802
@@ -368,7 +523,7 @@ class PhoneDirectoryApp(QMainWindow):
 
     def _animate_geometry(self, end: QRect, on_finished) -> None:
         self.animation = QPropertyAnimation(self, b"geometry", self)
-        self.animation.setDuration(ANIMATION_MS)
+        self.animation.setDuration(config.animation_ms(ANIMATION_MS))
         self.animation.setStartValue(self.geometry())
         self.animation.setEndValue(end)
         self.animation.setEasingCurve(QEasingCurve.Type.OutCubic)

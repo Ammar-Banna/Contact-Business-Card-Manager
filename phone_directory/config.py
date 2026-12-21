@@ -34,13 +34,49 @@ ICONS_DIR = ASSETS_DIR / "icons"
 BRANDING_DIR = ASSETS_DIR / "branding"
 FONTS_DIR = ASSETS_DIR / "fonts"
 
-#: The Excel workbook used as the database. Override it with the
-#: ``PHONE_DIRECTORY_FILE`` environment variable.
-DATA_FILE = Path(
-    os.environ.get("PHONE_DIRECTORY_FILE", _data_root() / "data" / "Phone directory.xlsx")
-)
+#: Folder scanned for contact files (``.xlsx``, ``.csv``, ``.vcf``, ``.json``).
+DATA_DIR = _data_root() / "data"
 
-APP_FONT_FILE = FONTS_DIR / "cocon-next-arabic.ttf"
+
+def reduce_motion() -> bool:
+    """True when animations should be skipped (``PHONE_DIRECTORY_REDUCE_MOTION=1``)."""
+    return os.environ.get("PHONE_DIRECTORY_REDUCE_MOTION", "").lower() in ("1", "true", "yes")
+
+
+def animation_ms(milliseconds: int) -> int:
+    """Animation length, or 0 when the user prefers reduced motion."""
+    return 0 if reduce_motion() else milliseconds
+
+
+def state_dir() -> Path:
+    """Per-user folder for the log file and the single-instance lock (never shared)."""
+    slug = "phone-directory"
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        return base / slug
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / slug
+    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / slug
+
+
+def log_file() -> Path:
+    return state_dir() / "logs" / "phone-directory.log"
+
+
+def source_locations() -> list[Path]:
+    """Files and folders the contacts are read from.
+
+    ``PHONE_DIRECTORY_SOURCES`` (paths separated by ``os.pathsep``) wins; the older
+    ``PHONE_DIRECTORY_FILE`` names a single file; otherwise the ``data`` folder is used.
+    """
+    multiple = os.environ.get("PHONE_DIRECTORY_SOURCES")
+    if multiple:
+        return [Path(p) for p in multiple.split(os.pathsep) if p.strip()]
+    single = os.environ.get("PHONE_DIRECTORY_FILE")
+    return [Path(single)] if single else [DATA_DIR]
+
+
+APP_FONT_FILES = (FONTS_DIR / "Tajawal-Regular.ttf", FONTS_DIR / "Tajawal-Bold.ttf")
 
 #: Window/taskbar icon.
 APP_ICON_FILE = BRANDING_DIR / "icon.ico"
@@ -65,7 +101,9 @@ class Colors:
     BUTTON_HOVER = "#9c321e"
     BUTTON_PRESSED = "#6c321e"
     TEXT_DARK = "#340B01"
-    MUTED = "#7f8c8d"
+    MUTED = "#7f8c8d"  # decoration only (scrollbar); too light for text
+    MUTED_TEXT = "#545c5d"  # >= 4.5:1 on every surface it is used on
+    PLACEHOLDER = "#6b6b6b"
     BACKGROUND = "#f0f0f0"
     SURFACE = "#e0e0e0"
     SURFACE_LIGHT = "#ecf0f1"
