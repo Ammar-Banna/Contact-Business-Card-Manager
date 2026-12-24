@@ -11,7 +11,8 @@ from typing import BinaryIO
 import pandas as pd
 
 from phone_directory.core.directory import CONTACT_COLUMNS, DirectoryError
-from phone_directory.core.files import atomic_write
+from phone_directory.core.files import atomic_write, os_reason
+from phone_directory.i18n import tr
 
 EXPORT_SUFFIXES = (".xlsx", ".csv")
 
@@ -61,17 +62,22 @@ def export_contacts(df: pd.DataFrame, path: str | Path) -> int:
     writers = {".xlsx": _write_xlsx, ".csv": _write_csv}
     writer = writers.get(path.suffix.lower())
     if writer is None:
-        raise DirectoryError(f"Choose a file ending in {' or '.join(EXPORT_SUFFIXES)}.")
+        raise DirectoryError(
+            tr("Choose a file ending in {suffixes}.", suffixes=", ".join(EXPORT_SUFFIXES))
+        )
     try:
         with atomic_write(path) as stream:
             writer(df, stream)
     except PermissionError as exc:
         raise DirectoryError(
-            f"Could not write {path.name}. Close it if it is open in another program, "
-            "or choose another folder."
+            tr(
+                "Could not write {file}. Close it if it is open in another program, "
+                "or choose another folder.",
+                file=path.name,
+            )
         ) from exc
     except OSError as exc:
         raise DirectoryError(
-            f"Could not write {path.name}: {exc.strerror or 'disk error'}"
+            tr("Could not write {file}: {reason}", file=path.name, reason=os_reason(exc))
         ) from exc
     return len(df)

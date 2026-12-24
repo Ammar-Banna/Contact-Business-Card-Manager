@@ -11,6 +11,7 @@ PyQt6 desktop phone directory. Read-only viewer: contact files are the source of
 - Contact data is untrusted: every label that shows it needs `PlainText`, tooltips `plain_tooltip`.
 - Never log names, numbers, e-mails or parser messages (they can quote file contents).
 - Wrapped `QLabel`s break size hints; check new dialogs with a screenshot, not only tests.
+- User-visible text goes through `tr()` with its Arabic in `i18n.py`; check new screens in both.
 - List columns clip silently: re-check widths after any font change.
 - On Windows an open file cannot be replaced: read files whole and close them at once.
 - Release builds must not contain a `data` folder; it would overwrite the user's contacts.

@@ -9,11 +9,13 @@ import threading
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from PyQt6.QtCore import QLockFile, Qt, QThread
+from PyQt6.QtCore import QLocale, QLockFile, QThread
 from PyQt6.QtGui import QFont, QFontDatabase
 from PyQt6.QtWidgets import QApplication, QMessageBox, QStyleFactory
 
-from phone_directory import __app_name__, __organization__, __version__, config
+from phone_directory import __app_name__, __organization__, __version__, config, i18n, settings
+from phone_directory.i18n import tr
+from phone_directory.ui.widgets import apply_layout_direction
 
 logger = logging.getLogger(__name__)
 
@@ -49,9 +51,11 @@ def _show_error_dialog() -> None:
         return
     QMessageBox.critical(
         None,
-        __app_name__,
-        "An unexpected error occurred. The application will keep running.\n\n"
-        f"Details were saved to:\n{config.log_file()}",
+        tr("Phone Directory"),
+        tr("An unexpected error occurred. The application will keep running.")
+        + "\n\n"
+        + tr("Details were saved to:")
+        + f"\n{i18n.ltr(str(config.log_file()))}",
     )
 
 
@@ -105,13 +109,20 @@ def load_app_font(app: QApplication) -> None:
     app.setFont(QFont(family, 10))
 
 
+def choose_language() -> None:
+    """Use the language the user picked, otherwise follow the system's."""
+    system = (QLocale.system().uiLanguages() or ["en"])[0]
+    default = i18n.ARABIC_CODE if system.startswith("ar") else i18n.ENGLISH
+    i18n.set_language(settings.saved_language() or default)
+
+
 def create_application(argv: list[str] | None = None) -> QApplication:
     """Create and configure the ``QApplication`` instance."""
     app = QApplication(argv if argv is not None else sys.argv)
     app.setApplicationName(__app_name__)
     app.setApplicationVersion(__version__)
     app.setOrganizationName(__organization__)
-    app.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+    apply_layout_direction()
 
     # Native look on Windows, Fusion everywhere else.
     available = {key.lower(): key for key in QStyleFactory.keys()}
@@ -127,6 +138,7 @@ def main() -> int:
     """Entry point used by ``main.py`` and ``python -m phone_directory``."""
     configure_logging()
     install_exception_hook()
+    choose_language()
     app = create_application()
 
     lock = None
@@ -134,7 +146,8 @@ def main() -> int:
         lock = acquire_instance_lock()
         if lock is None:
             logger.info("Another instance is already running; exiting.")
-            QMessageBox.information(None, __app_name__, f"{__app_name__} is already running.")
+            name = tr("Phone Directory")
+            QMessageBox.information(None, name, tr("{app} is already running.", app=name))
             return 0
 
     try:

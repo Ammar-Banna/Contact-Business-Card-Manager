@@ -9,6 +9,8 @@ Phone Directory is a small PyQt6 desktop app. The code is split so that
 phone_directory/
 ├── app.py               # QApplication, logging, crash hook, single-instance lock
 ├── config.py            # paths, colours, environment settings
+├── i18n.py              # tr(), plural forms and the Arabic text (no Qt)
+├── settings.py          # settings.json in the per-user folder
 ├── core/                # no Qt
 │   ├── directory.py     # clean, map columns, merge, de-duplicate
 │   ├── search.py        # spelling-tolerant search over a prebuilt index
@@ -66,6 +68,15 @@ flowchart LR
     E -->|ok| F[refresh list]
     E -->|error| G[keep old data, show error]
 ```
+
+## Languages
+
+English is the source text: `tr("Imported {contacts}", contacts=...)`. The Arabic is in one
+dictionary, `ARABIC`, and a test fails if a text is missing or unused. File names and other
+inserted text are wrapped in Unicode isolates so they cannot reorder the Arabic around them.
+
+Changing the language rebuilds the main window and reloads the sources, because error messages are
+stored as text. The business card keeps its left-to-right layout in both languages.
 
 ## Why there is no database
 

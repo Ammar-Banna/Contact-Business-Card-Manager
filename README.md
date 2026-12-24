@@ -29,7 +29,7 @@ copied or shared.
 
 <table>
   <tr>
-    <td align="center" width="34%"><img src="docs/screenshots/main-window.png" alt="Main window" width="260"><br><sub><b>Main window</b>, docked to the side of the screen</sub><br><br><img src="docs/screenshots/empty-state.png" alt="No results" width="260"><br><sub><b>Friendly empty state</b></sub></td>
+    <td align="center" width="34%"><img src="docs/screenshots/main-window.png" alt="Main window" width="260"><br><sub><b>Main window</b>, docked to the side of the screen</sub><br><br><img src="docs/screenshots/main-window-ar.png" alt="Main window in Arabic" width="260"><br><sub><b>The same window in Arabic</b></sub><br><br><img src="docs/screenshots/empty-state.png" alt="No results" width="260"><br><sub><b>Friendly empty state</b></sub></td>
     <td align="center"><img src="docs/screenshots/business-card.png" alt="Business card" width="480"><br><sub><b>Business card</b></sub><br><br>
     <img src="docs/screenshots/card-actions.png" alt="Card actions" width="480"><br><sub><b>Print · Share · Export · Copy</b> menus</sub><br><br>
     <img src="docs/screenshots/import-preview.png" alt="Import preview" width="400"><br><sub><b>Import preview</b></sub></td>
@@ -50,6 +50,7 @@ copied or shared.
 | 💾 | **One-step export** | Save the whole merged directory to Excel or CSV as a backup |
 | 🔄 | **Live reload** | Edit a source file and the list updates within a second (or press <kbd>F5</kbd>) |
 | 🛡️ | **Safe with hostile files** | Oversized, zip-bomb and XML-bomb files are rejected; contact text can never inject markup or e-mail headers |
+| 🌐 | **English and Arabic** | Switch at any time from **⋯ → Language**; Arabic is fully right-to-left. The first start follows the system language |
 | ♿ | **Accessible** | Keyboard focus outlines, screen-reader names, WCAG AA contrast, `PHONE_DIRECTORY_REDUCE_MOTION` |
 | 🧯 | **Reliable** | Retries when a file is mid-save, keeps the last good data, rotating log file, one instance per user, handles 200,000+ contacts |
 | 🧲 | **Side-docked window** | Always on top; collapses into a slim bar at the bottom of the screen |
@@ -134,6 +135,8 @@ Contact-Business-Card-Manager/
 ├── phone_directory/
 │   ├── app.py                  # Application setup, logging, crash handling, single instance
 │   ├── config.py               # Paths, colours, environment settings
+│   ├── i18n.py                 # English and Arabic interface text
+│   ├── settings.py             # Remembered preferences (language)
 │   ├── core/                   # No Qt in here
 │   │   ├── directory.py        # Clean, merge and de-duplicate contacts
 │   │   ├── search.py           # Forgiving search

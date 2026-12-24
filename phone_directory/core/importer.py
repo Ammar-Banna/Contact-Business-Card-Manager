@@ -12,8 +12,9 @@ from pathlib import Path
 import pandas as pd
 
 from phone_directory.core.directory import DirectoryError, merge_contacts
-from phone_directory.core.files import atomic_write, remove_leftovers
+from phone_directory.core.files import atomic_write, os_reason, remove_leftovers
 from phone_directory.core.sources import is_supported, read_source, skipped_lines
+from phone_directory.i18n import tr
 from phone_directory.utils.helpers import is_valid_email
 
 logger = logging.getLogger(__name__)
@@ -93,9 +94,15 @@ def _row_issues(df: pd.DataFrame) -> list[str]:
         index=False, name=None
     ):
         if email and not is_valid_email(email):
-            issues.append(f"{name}: \u201c{email}\u201d is not a valid e-mail address")
+            issues.append(
+                tr(
+                    "{name}: \u201c{email}\u201d is not a valid e-mail address",
+                    name=name,
+                    email=email,
+                )
+            )
         elif not (number or email or phone):
-            issues.append(f"{name}: no extension, e-mail or phone")
+            issues.append(tr("{name}: no extension, e-mail or phone", name=name))
     return issues
 
 
@@ -107,20 +114,24 @@ def inspect_files(paths: Iterable[str | Path], existing: pd.DataFrame | None) ->
         files.append(preview)
         try:
             if not is_supported(path):
-                raise DirectoryError(f"Unsupported file type: {path.suffix or path.name}")
+                raise DirectoryError(
+                    tr("Unsupported file type: {type}", type=path.suffix or path.name)
+                )
             df = read_source(path)
             if len(df) == 0:
-                raise DirectoryError(f"{path.name} contains no contacts.")
+                raise DirectoryError(tr("{file} contains no contacts.", file=path.name))
             preview.count = len(df)
             preview.issues = [
-                f"Line {line}: skipped, it has more columns than the header"
+                tr("Line {line}: skipped, it has more columns than the header", line=line)
                 for line in skipped_lines(path)
             ] + _row_issues(df)
             frames.append(df)
         except DirectoryError as exc:
             preview.error = str(exc)
         except OSError as exc:
-            preview.error = f"Could not open {path.name}: {exc.strerror or 'read error'}"
+            preview.error = tr(
+                "Could not open {file}: {reason}", file=path.name, reason=os_reason(exc)
+            )
         if preview.error:
             logger.warning("Import of a %s file rejected", path.suffix or "nameless")
     known = [existing] if existing is not None and len(existing) else []
@@ -147,7 +158,5 @@ def import_files(paths: Iterable[Path], dest_dir: Path) -> list[ImportedFile]:
         for done in copied:
             done.path.unlink(missing_ok=True)
         logger.error("Import failed and was rolled back: %s", exc.strerror)
-        raise DirectoryError(
-            f"Nothing was imported: {exc.strerror or 'the files could not be copied'}."
-        ) from exc
+        raise DirectoryError(tr("Nothing was imported: {reason}.", reason=os_reason(exc))) from exc
     return copied

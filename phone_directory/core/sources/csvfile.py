@@ -10,6 +10,7 @@ import pandas as pd
 
 from phone_directory.core.directory import DirectoryError
 from phone_directory.core.sources.base import MAX_ROWS, read_text
+from phone_directory.i18n import tr
 
 
 def _delimiter(path: Path, text: str) -> str:
@@ -49,7 +50,9 @@ def read(path: Path) -> pd.DataFrame:
     except pd.errors.EmptyDataError:
         return pd.DataFrame()
     except pd.errors.ParserError as exc:
-        raise DirectoryError(f"{path.name} is not a valid CSV file.") from exc
+        raise DirectoryError(tr("{file} is not a valid CSV file.", file=path.name)) from exc
     if len(df) > MAX_ROWS:
-        raise DirectoryError(f"{path.name} has more than {MAX_ROWS:,} rows.")
+        raise DirectoryError(
+            tr("{file} has more than {limit:,} contacts.", file=path.name, limit=MAX_ROWS)
+        )
     return df

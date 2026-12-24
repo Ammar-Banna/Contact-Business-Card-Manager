@@ -16,28 +16,14 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from phone_directory import __app_name__, __version__
+from phone_directory import __version__
 from phone_directory.core.importer import ImportPreview
 from phone_directory.core.sources import SourceInfo
+from phone_directory.i18n import isolate, ltr, plural, tr
 from phone_directory.ui import styles
 
 MAX_ISSUES_SHOWN = 200
 WIDTH = 420
-
-SHORTCUTS = (
-    ("Ctrl+F", "Search"),
-    ("Down", "Move from the search box to the list"),
-    ("Enter", "Open the selected contact, or the first result"),
-    ("Esc", "Clear the search, or close a card"),
-    ("Ctrl+O", "Import contacts"),
-    ("Ctrl+E", "Export all contacts"),
-    ("F5", "Reload"),
-    ("F1", "Show this list"),
-)
-
-
-def plural(count: int, noun: str) -> str:
-    return f"{count:,} {noun}{'' if count == 1 else 's'}"
 
 
 def _text(text: str, style: str = styles.DIALOG_TEXT) -> QLabel:
@@ -59,41 +45,53 @@ class ImportDialog(QDialog):
     def __init__(self, preview: ImportPreview, parent: QWidget | None = None):
         super().__init__(parent)
         files, count = preview.valid, preview.count
-        self.setWindowTitle("Import contacts")
+        self.setWindowTitle(tr("Import contacts"))
         self.setFixedWidth(WIDTH)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 16)
         layout.setSpacing(12)
 
-        source = files[0].path.name if len(files) == 1 else f"{len(files)} files"
-        layout.addWidget(_text(f"Import {plural(count, 'contact')} from {source}", styles.HEADING))
+        source = files[0].path.name if len(files) == 1 else plural(len(files), "file")
+        contacts = plural(count, "contact")
+        heading = tr("Import {contacts} from {source}", contacts=contacts, source=source)
+        layout.addWidget(_text(heading, styles.HEADING))
         self.summary = _text(
-            f"{preview.new:,} new · {count - preview.new:,} already in the directory\n"
-            "The original file is not changed, and you can undo the import afterwards."
+            tr(
+                "{new:,} new · {known:,} already in the directory",
+                new=preview.new,
+                known=count - preview.new,
+            )
+            + "\n"
+            + tr("The original file is not changed, and you can undo the import afterwards.")
         )
         layout.addWidget(self.summary)
 
-        problems = [f"{f.path.name}: not imported. {f.error}" for f in preview.rejected]
+        problems = [
+            tr("{file}: not imported. {reason}", file=f.path.name, reason=f.error)
+            for f in preview.rejected
+        ]
         many = len(preview.files) > 1
         for file in files:
-            prefix = f"{file.path.name}, " if many else ""
+            prefix = f"{isolate(file.path.name)}, " if many else ""
             problems += [prefix + issue for issue in file.issues]
         self.issues = QListWidget()
         if problems:
-            layout.addWidget(_text(f"{plural(len(problems), 'thing')} to check:"))
-            self.issues.setAccessibleName("Things to check")
+            layout.addWidget(_text(tr("{notes} to check:", notes=plural(len(problems), "note"))))
+            self.issues.setAccessibleName(tr("Things to check"))
             self.issues.setWordWrap(True)
             self.issues.setMinimumHeight(120)
             self.issues.addItems(problems[:MAX_ISSUES_SHOWN])
             if len(problems) > MAX_ISSUES_SHOWN:
-                self.issues.addItem(f"... and {len(problems) - MAX_ISSUES_SHOWN:,} more")
+                self.issues.addItem(
+                    tr("... and {count:,} more", count=len(problems) - MAX_ISSUES_SHOWN)
+                )
             self.issues.setStyleSheet(styles.DIALOG_LIST)
             layout.addWidget(self.issues)
 
         buttons = QDialogButtonBox()
-        cancel = buttons.addButton("Cancel", QDialogButtonBox.ButtonRole.RejectRole)
+        cancel = buttons.addButton(tr("Cancel"), QDialogButtonBox.ButtonRole.RejectRole)
         accept = buttons.addButton(
-            f"Import {plural(count, 'contact')}", QDialogButtonBox.ButtonRole.AcceptRole
+            tr("Import {contacts}", contacts=contacts), QDialogButtonBox.ButtonRole.AcceptRole
         )
         cancel.setStyleSheet(styles.SECONDARY_BUTTON)
         accept.setStyleSheet(styles.PRIMARY_BUTTON)
@@ -124,7 +122,7 @@ class InfoDialog(QDialog):
             grid.addWidget(_text(left, styles.DIALOG_KEY), row, 0, Qt.AlignmentFlag.AlignTop)
             grid.addWidget(_text(right), row, 1)
         layout.addLayout(grid)
-        close = QPushButton("Close")
+        close = QPushButton(tr("Close"))
         close.setStyleSheet(styles.SECONDARY_BUTTON)
         close.clicked.connect(self.accept)
         layout.addWidget(close, alignment=Qt.AlignmentFlag.AlignRight)
@@ -132,16 +130,26 @@ class InfoDialog(QDialog):
 
 
 def shortcuts_dialog(parent: QWidget | None) -> InfoDialog:
-    return InfoDialog("Keyboard shortcuts", SHORTCUTS, parent)
+    rows = (
+        ("Ctrl+F", tr("Search")),
+        ("\u2193", tr("Move from the search box to the list")),
+        ("Enter", tr("Open the selected contact, or the first result")),
+        ("Esc", tr("Clear the search, or close a card")),
+        ("Ctrl+O", tr("Import contacts")),
+        ("Ctrl+E", tr("Export all contacts")),
+        ("F5", tr("Reload")),
+        ("F1", tr("Show this list")),
+    )
+    return InfoDialog(tr("Keyboard shortcuts"), rows, parent)
 
 
 def sources_dialog(sources: Sequence[SourceInfo], parent: QWidget | None) -> InfoDialog:
     # Files with a problem come first: they are the reason to open this dialog.
     ordered = sorted(sources, key=lambda s: s.error is None)
-    rows = [(s.path.name, s.error or plural(s.count, "contact")) for s in ordered]
-    return InfoDialog("Contact sources", rows, parent)
+    rows = [(ltr(s.path.name), s.error or plural(s.count, "contact")) for s in ordered]
+    return InfoDialog(tr("Contact sources"), rows, parent)
 
 
 def about_dialog(log_folder: str, parent: QWidget | None) -> InfoDialog:
-    rows = (("Version", __version__), ("Error log", log_folder))
-    return InfoDialog(f"About {__app_name__}", rows, parent)
+    rows = ((tr("Version"), __version__), (tr("Error log"), ltr(log_folder)))
+    return InfoDialog(tr("About {app}", app=tr("Phone Directory")), rows, parent)

@@ -10,6 +10,7 @@ import pandas as pd
 
 from phone_directory.core.directory import DirectoryError
 from phone_directory.core.sources.base import MAX_ROWS, read_text
+from phone_directory.i18n import tr
 
 _LIST_KEYS = ("contacts", "people", "data", "items")
 
@@ -27,13 +28,15 @@ def read(path: Path) -> pd.DataFrame:
     try:
         data = json.loads(read_text(path))
     except (json.JSONDecodeError, RecursionError) as exc:
-        raise DirectoryError(f"{path.name} is not valid JSON.") from exc
+        raise DirectoryError(tr("{file} is not valid JSON.", file=path.name)) from exc
     if isinstance(data, dict):
         data = next((data[k] for k in _LIST_KEYS if isinstance(data.get(k), list)), None)
     if not isinstance(data, list):
-        raise DirectoryError(f"{path.name} must contain a list of contacts.")
+        raise DirectoryError(tr("{file} must contain a list of contacts.", file=path.name))
     if len(data) > MAX_ROWS:
-        raise DirectoryError(f"{path.name} has more than {MAX_ROWS:,} contacts.")
+        raise DirectoryError(
+            tr("{file} has more than {limit:,} contacts.", file=path.name, limit=MAX_ROWS)
+        )
     records = [
         {str(key): _scalar(value) for key, value in item.items()}
         for item in data

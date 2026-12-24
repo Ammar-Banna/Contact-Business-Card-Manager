@@ -8,6 +8,7 @@ from typing import Any
 
 import pandas as pd
 
+from phone_directory.i18n import tr
 from phone_directory.utils.helpers import digits_only
 
 #: The fields of a contact, in display order.
@@ -150,7 +151,9 @@ def normalize(df: pd.DataFrame) -> pd.DataFrame:
     mapped = map_columns(df)
     missing = [col for col in REQUIRED_COLUMNS if col not in mapped.columns]
     if missing:
-        raise DirectoryError(f"Missing required column(s): {', '.join(missing)}")
+        raise DirectoryError(
+            tr("Missing required column(s): {columns}", columns=", ".join(missing))
+        )
 
     for col in CONTACT_COLUMNS:
         if col not in mapped.columns:

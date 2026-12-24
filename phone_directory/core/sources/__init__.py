@@ -18,6 +18,7 @@ from phone_directory.core.directory import DirectoryError, merge_contacts, norma
 from phone_directory.core.search import SearchIndex
 from phone_directory.core.sources import csvfile, excel, jsonfile, vcard
 from phone_directory.core.sources.base import check_size
+from phone_directory.i18n import tr
 
 logger = logging.getLogger(__name__)
 
@@ -65,10 +66,10 @@ def read_source(path: str | Path) -> pd.DataFrame:
     """Read and clean one file; the ``Source`` column holds the file name."""
     path = Path(path)
     if not path.is_file():
-        raise DirectoryError(f"File not found: {path}")
+        raise DirectoryError(tr("File not found: {file}", file=str(path)))
     reader = READERS.get(path.suffix.lower())
     if reader is None:
-        raise DirectoryError(f"Unsupported file type: {path.suffix or path.name}")
+        raise DirectoryError(tr("Unsupported file type: {type}", type=path.suffix or path.name))
     check_size(path)
     try:
         raw = reader(path)
@@ -80,8 +81,12 @@ def read_source(path: str | Path) -> pd.DataFrame:
         # The parser's own message is technical and may quote file contents: log only its type.
         logger.warning("Reader failure (%s) in a %s file", type(exc).__name__, path.suffix)
         raise DirectoryError(
-            f"Could not read {path.name}. The file may be damaged, or it is not really a "
-            f"{path.suffix} file. Open it in its own program and save it again."
+            tr(
+                "Could not read {file}. The file may be damaged, or it is not really a "
+                "{type} file. Open it in its own program and save it again.",
+                file=path.name,
+                type=path.suffix,
+            )
         ) from exc
     df["Source"] = path.name
     return df
@@ -110,7 +115,9 @@ def discover(locations: Iterable[str | Path]) -> tuple[list[Path], list[SourceIn
         elif location.is_file():
             files.append(location)
         else:
-            problems.append(SourceInfo(location, error=f"File not found: {location}"))
+            problems.append(
+                SourceInfo(location, error=tr("File not found: {file}", file=str(location)))
+            )
     return list(dict.fromkeys(files)), problems
 
 
@@ -134,9 +141,9 @@ def load_all(locations: Iterable[str | Path]) -> LoadResult:
         sources.append(info)
 
     if not files and not sources:
-        where = ", ".join(str(p) for p in locations) or "(no location configured)"
-        raise DirectoryError(f"No contact files found in: {where}")
+        where = ", ".join(str(p) for p in locations)
+        raise DirectoryError(tr("No contact files found in: {place}", place=where))
     if sources and all(s.error for s in sources):
-        raise DirectoryError(sources[0].error or "Could not load any contact file.")
+        raise DirectoryError(sources[0].error or tr("Could not load any contact file."))
     df = merge_contacts(frames)
     return LoadResult(df, sources, SearchIndex(df))

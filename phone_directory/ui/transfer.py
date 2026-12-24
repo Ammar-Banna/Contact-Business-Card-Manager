@@ -21,9 +21,13 @@ from phone_directory.core.importer import (
     inspect_files,
 )
 from phone_directory.core.sources import SUPPORTED_SUFFIXES
-from phone_directory.ui.dialogs import ImportDialog, plural
+from phone_directory.i18n import plural, tr
+from phone_directory.ui.dialogs import ImportDialog
 
 logger = logging.getLogger(__name__)
+
+IMPORT_FAILED = "Import failed: {reason}"  # translated where they are shown
+EXPORT_FAILED = "Export failed: {reason}"
 
 
 class TaskThread(QThread):
@@ -43,7 +47,7 @@ class TaskThread(QThread):
             self.failed.emit(str(exc))
         except Exception:
             logger.exception("Background task failed")
-            self.failed.emit("Something unexpected went wrong. Details are in the error log.")
+            self.failed.emit(tr("Something unexpected went wrong. Details are in the error log."))
         else:
             self.succeeded.emit(result)
 
@@ -86,19 +90,21 @@ class ContactTransfer(QObject):
             callback()
 
         thread.succeeded.connect(lambda result: finish(lambda: done(result)))
-        thread.failed.connect(lambda text: finish(lambda: self.message.emit(f"{failure}: {text}")))
+        thread.failed.connect(
+            lambda text: finish(lambda: self.message.emit(tr(failure, reason=text)))
+        )
         thread.start()
 
     def _refuse_if_busy(self) -> bool:
         if self.busy:
-            self.message.emit("Please wait until the current import or export is done.")
+            self.message.emit(tr("Please wait until the current import or export is done."))
         return self.busy
 
     # ---------------------------------------------------------------- import
     def choose_and_import(self) -> None:
         patterns = " ".join(f"*{suffix}" for suffix in SUPPORTED_SUFFIXES)
         paths, _ = QFileDialog.getOpenFileNames(
-            self._window, "Import contacts", "", f"Contact files ({patterns})"
+            self._window, tr("Import contacts"), "", f"{tr('Contact files')} ({patterns})"
         )
         if paths:
             self.import_paths(paths)
@@ -110,15 +116,15 @@ class ContactTransfer(QObject):
         folder = config.import_dir()
         if folder is None:
             self.message.emit(
-                "Import is not available: this directory is set up to read fixed files only."
+                tr("Import is not available: this directory is set up to read fixed files only.")
             )
             return
-        self.message.emit("Checking the files...")
+        self.message.emit(tr("Checking the files..."))
         existing = self._contacts()
         self._start(
             lambda: inspect_files(paths, existing),
             lambda preview: self._review(preview, folder),
-            "Import failed",
+            IMPORT_FAILED,
         )
 
     def confirm(self, preview: ImportPreview) -> bool:
@@ -126,10 +132,10 @@ class ContactTransfer(QObject):
 
     def _review(self, preview: ImportPreview, folder: Path) -> None:
         if not preview.valid:
-            self.message.emit(f"Import failed: {preview.rejected[0].error}")
+            self.message.emit(tr(IMPORT_FAILED, reason=preview.rejected[0].error))
             return
         if not self.confirm(preview):
-            self.message.emit("Import cancelled; nothing was changed.")
+            self.message.emit(tr("Import cancelled; nothing was changed."))
             return
         # A drop or a shortcut can start another operation while the dialog is open.
         if self._refuse_if_busy():
@@ -138,12 +144,12 @@ class ContactTransfer(QObject):
         self._start(
             lambda: import_files(paths, folder),
             lambda copied: self._imported(copied, preview.count),
-            "Import failed",
+            IMPORT_FAILED,
         )
 
     def _imported(self, copied: list[ImportedFile], count: int) -> None:
         self._last_import = copied
-        self.data_changed.emit(f"Imported {plural(count, 'contact')}")
+        self.data_changed.emit(tr("Imported {contacts}", contacts=plural(count, "contact")))
 
     def undo_import(self) -> None:
         """Move the files of the last import to the recycle bin."""
@@ -151,17 +157,22 @@ class ContactTransfer(QObject):
             return
         if not all(f.is_unchanged() for f in self._last_import):
             self.message.emit(
-                "Not undone: an imported file was edited since. Remove it from the data "
-                "folder yourself if you no longer need it."
+                tr(
+                    "Not undone: an imported file was edited since. Remove it from the data "
+                    "folder yourself if you no longer need it."
+                )
             )
             return
         kept = [f for f in self._last_import if not self._trash(f.path)]
         removed = len(kept) < len(self._last_import)
         self._last_import = kept
         text = (
-            "Could not move an imported file to the recycle bin; delete it from the data folder."
+            tr(
+                "Could not move an imported file to the recycle bin; "
+                "delete it from the data folder."
+            )
             if kept
-            else "Import undone; the files are in the recycle bin."
+            else tr("Import undone; the files are in the recycle bin.")
         )
         (self.data_changed if removed else self.message).emit(text)
 
@@ -176,20 +187,20 @@ class ContactTransfer(QObject):
             return
         df = self._contacts()
         if df is None or df.empty:
-            self.message.emit("There are no contacts to export yet.")
+            self.message.emit(tr("There are no contacts to export yet."))
             return
         documents = QStandardPaths.writableLocation(
             QStandardPaths.StandardLocation.DocumentsLocation
         )
         path, chosen = QFileDialog.getSaveFileName(
             self._window,
-            "Export all contacts",
-            QDir(documents).filePath("Contacts.xlsx"),
-            "Excel workbook (*.xlsx);;CSV file (*.csv)",
+            tr("Export all contacts"),
+            QDir(documents).filePath(tr("Contacts") + ".xlsx"),
+            f"{tr('Excel workbook')} (*.xlsx);;{tr('CSV file')} (*.csv)",
         )
         if path:
             if not Path(path).suffix:
-                path += ".csv" if "csv" in chosen else ".xlsx"
+                path += ".csv" if "*.csv" in chosen else ".xlsx"
             self.export_to(Path(path))
 
     def export_to(self, path: Path) -> None:
@@ -198,12 +209,18 @@ class ContactTransfer(QObject):
             return
         if any(path.parent.resolve() == p.resolve() for p in config.source_locations()):
             self.message.emit(
-                "Choose another folder: files in the data folder are read as contacts."
+                tr("Choose another folder: files in the data folder are read as contacts.")
             )
             return
-        self.message.emit("Exporting...")
+        self.message.emit(tr("Exporting..."))
         self._start(
             lambda: export_contacts(df, path),
-            lambda count: self.message.emit(f"Exported {plural(count, 'contact')} to {path.name}"),
-            "Export failed",
+            lambda count: self.message.emit(
+                tr(
+                    "Exported {contacts} to {file}",
+                    contacts=plural(count, "contact"),
+                    file=path.name,
+                )
+            ),
+            EXPORT_FAILED,
         )

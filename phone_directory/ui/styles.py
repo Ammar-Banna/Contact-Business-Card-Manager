@@ -56,7 +56,7 @@ SEARCH_INPUT = f"""
     QLineEdit {{
         border: none;
         border-radius: 15px;
-        padding: 8px;
+        padding: 0px 8px;  /* no vertical padding: it clips Arabic letters */
         font-size: 18px;
         background-color: white;
         color: black;

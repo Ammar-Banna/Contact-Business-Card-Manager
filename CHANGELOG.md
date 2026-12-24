@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [1.2.0] - 2026-12-24
 
 ### Added
+- Arabic interface, right-to-left, switchable from the **⋯** menu without a restart.
 - Import preview with new/known counts and the rows to check, all-or-nothing copying, and
   *Undo last import*.
 - Export of the whole directory to Excel or CSV.

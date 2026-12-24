@@ -10,6 +10,7 @@ import pandas as pd
 
 from phone_directory.core.directory import DirectoryError
 from phone_directory.core.sources.base import MAX_ROWS, read_text
+from phone_directory.i18n import tr
 
 MAX_LINE_LENGTH = 8192
 _FOLDED_RE = re.compile(r"\r?\n[ \t]")
@@ -95,7 +96,9 @@ def read(path: Path) -> pd.DataFrame:
             cards.append(_parse_card(current))
             current = None
             if len(cards) > MAX_ROWS:
-                raise DirectoryError(f"{path.name} has more than {MAX_ROWS:,} contacts.")
+                raise DirectoryError(
+                    tr("{file} has more than {limit:,} contacts.", file=path.name, limit=MAX_ROWS)
+                )
         elif current is not None:
             current.append(line)
     return pd.DataFrame(cards)
