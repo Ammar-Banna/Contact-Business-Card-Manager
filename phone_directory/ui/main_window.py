@@ -362,6 +362,7 @@ class PhoneDirectoryApp(QMainWindow):
         menu.addAction(tr("Export all contacts...") + "\tCtrl+E", self.transfer.choose_and_export)
         menu.addSeparator()
         menu.addAction(tr("Contact sources..."), self._show_sources)
+        menu.addAction(tr("Open the contacts folder"), self._open_contacts_folder)
         menu.addAction(tr("Open the error log folder"), self._open_log_folder)
         menu.addSeparator()
         # Named in both languages, so it can be found from the wrong one.
@@ -412,6 +413,11 @@ class PhoneDirectoryApp(QMainWindow):
 
     def _show_about(self) -> None:
         about_dialog(str(config.log_file().parent), self).exec()
+
+    def _open_contacts_folder(self) -> None:
+        folder = config.import_dir() or config.source_locations()[0].parent
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
+            self._notify(tr("The contacts are in {folder}", folder=ltr(str(folder))))
 
     def _open_log_folder(self) -> None:
         folder = config.log_file().parent

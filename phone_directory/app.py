@@ -94,6 +94,17 @@ def acquire_instance_lock() -> QLockFile | None:
     return lock if lock.tryLock(100) else None
 
 
+def announce_to_installer() -> None:
+    """Create the mutex that Setup and the uninstaller check (``AppMutex`` in installer.iss).
+
+    Windows removes it when the process ends.
+    """
+    if sys.platform == "win32":
+        import ctypes
+
+        ctypes.windll.kernel32.CreateMutexW(None, False, "PhoneDirectoryIsRunning")
+
+
 def load_app_font(app: QApplication) -> None:
     """Register the bundled Tajawal font (regular and bold) and make it the default."""
     family = None
@@ -138,6 +149,7 @@ def main() -> int:
     """Entry point used by ``main.py`` and ``python -m phone_directory``."""
     configure_logging()
     install_exception_hook()
+    announce_to_installer()
     choose_language()
     app = create_application()
 
@@ -151,7 +163,7 @@ def main() -> int:
             return 0
 
     try:
-        config.create_sample_data()
+        config.prepare_data_folder()
     except OSError:
         logger.exception("Could not create the data folder")
 

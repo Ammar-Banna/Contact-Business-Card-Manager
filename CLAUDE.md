@@ -14,4 +14,5 @@ PyQt6 desktop phone directory. Read-only viewer: contact files are the source of
 - User-visible text goes through `tr()` with its Arabic in `i18n.py`; check new screens in both.
 - List columns clip silently: re-check widths after any font change.
 - On Windows an open file cannot be replaced: read files whole and close them at once.
+- `packaging/test_installer.ps1` tests the real installer in CI; extend it with `installer.iss`.
 - Release builds must not contain a `data` folder; it would overwrite the user's contacts.

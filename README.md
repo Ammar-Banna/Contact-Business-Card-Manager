@@ -57,6 +57,12 @@ copied or shared.
 
 ## ⚡ Quick start
 
+**Windows:** download `Setup.exe` (or the portable zip) from the
+[releases page](https://github.com/Ammar-Banna/Contact-Business-Card-Manager/releases/latest).
+Installing, updating and removing: [docs/INSTALL.md](docs/INSTALL.md).
+
+### From source
+
 **Requirements:** Python 3.10 or newer.
 
 ```bash
@@ -70,7 +76,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-> 💡 To build a standalone Windows `.exe`, see [docs/BUILDING.md](docs/BUILDING.md).
+> 💡 To build the Windows installer yourself, see [docs/BUILDING.md](docs/BUILDING.md).
 
 ## ⌨️ Keyboard shortcuts
 
@@ -88,7 +94,8 @@ python main.py
 
 ## 📊 Managing contacts
 
-Put contact files in the **`data/`** folder (or point the app elsewhere, see below).
+Put contact files in the contacts folder (**⋯ → Open the contacts folder**). When running from
+source that is **`data/`**; the Windows version keeps it in the user's AppData.
 Every supported file there is read and merged into one list:
 
 | Format | Extensions | Notes |

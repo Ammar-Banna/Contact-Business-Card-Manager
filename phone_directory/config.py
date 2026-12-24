@@ -7,6 +7,7 @@ from.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import sys
@@ -21,22 +22,11 @@ def _resource_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
-def _data_root() -> Path:
-    """Folder that holds the user-editable ``data`` directory."""
-    if getattr(sys, "frozen", False):
-        # Keep the spreadsheet next to the executable so users can edit it.
-        return Path(sys.executable).resolve().parent
-    return Path(__file__).resolve().parent.parent
-
-
 RESOURCE_ROOT = _resource_root()
 ASSETS_DIR = RESOURCE_ROOT / "assets"
 ICONS_DIR = ASSETS_DIR / "icons"
 BRANDING_DIR = ASSETS_DIR / "branding"
 FONTS_DIR = ASSETS_DIR / "fonts"
-
-#: Folder scanned for contact files (``.xlsx``, ``.csv``, ``.vcf``, ``.json``).
-DATA_DIR = _data_root() / "data"
 
 
 def reduce_motion() -> bool:
@@ -58,6 +48,27 @@ def state_dir() -> Path:
     if sys.platform == "darwin":
         return Path.home() / "Library" / "Application Support" / slug
     return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / slug
+
+
+def _program_dir() -> Path:
+    """Folder of the running executable (packaged builds only)."""
+    return Path(sys.executable).resolve().parent
+
+
+def is_portable() -> bool:
+    """True for the zip download, which keeps its contacts beside the program."""
+    return (_program_dir() / "portable.txt").is_file()
+
+
+def _data_dir() -> Path:
+    if not getattr(sys, "frozen", False):
+        return Path(__file__).resolve().parent.parent / "data"
+    # An installed copy lives in Program Files, where a normal user cannot write.
+    return (_program_dir() if is_portable() else state_dir()) / "data"
+
+
+#: Folder scanned for contact files (``.xlsx``, ``.csv``, ``.vcf``, ``.json``).
+DATA_DIR = _data_dir()
 
 
 def log_file() -> Path:
@@ -87,14 +98,29 @@ def import_dir() -> Path | None:
     return next((p for p in source_locations() if p.is_dir()), None)
 
 
-def create_sample_data() -> None:
-    """Give a freshly installed build some contacts to show.
+def prepare_data_folder() -> None:
+    """Create the contacts folder of a packaged build the first time it starts.
 
-    The download holds the sample apart from ``data``, so unpacking a new version over an
-    old one can never overwrite the user's own files.
+    Contacts found beside the program (from a version that kept them there) are moved to
+    the user's folder; otherwise the sample is copied. An existing folder is never touched,
+    and an interrupted copy is started again instead of being mistaken for a complete one.
     """
-    if getattr(sys, "frozen", False) and not DATA_DIR.exists():
-        shutil.copytree(RESOURCE_ROOT / "sample", DATA_DIR)
+    if not getattr(sys, "frozen", False) or DATA_DIR.exists():
+        return
+    old = _program_dir() / "data"
+    moving = old != DATA_DIR and old.is_dir() and any(old.iterdir())
+
+    partial = DATA_DIR.with_name("data.partial")
+    if partial.exists():
+        shutil.rmtree(partial)
+    shutil.copytree(old if moving else RESOURCE_ROOT / "sample", partial)
+    partial.rename(DATA_DIR)
+
+    if moving:
+        # Keep the original under a name that shows it is no longer read. In Program Files
+        # this is not permitted; it then simply stays where it was.
+        with contextlib.suppress(OSError):
+            old.rename(old.with_name("data (moved to AppData)"))
 
 
 APP_FONT_FILES = (FONTS_DIR / "Tajawal-Regular.ttf", FONTS_DIR / "Tajawal-Bold.ttf")

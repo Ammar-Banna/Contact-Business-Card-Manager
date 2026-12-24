@@ -1,31 +1,37 @@
-# Building a standalone executable
+# Building the Windows downloads
 
-The repository includes a PyInstaller recipe: `phone_directory.spec`.
+On Windows, with Python 3.10+ and [Inno Setup](https://jrsoftware.org/isinfo.php) 6.4 or newer:
 
-```bash
+```powershell
 pip install -r requirements.txt pyinstaller
-pyinstaller phone_directory.spec
+./packaging/build.ps1
 ```
 
-The app is created in `dist/Phone Directory/`. On its first start it creates an editable `data`
-folder next to the executable, filled with the bundled sample:
+This creates in `dist/release/`:
 
-```
-Phone Directory/
-├── Phone Directory.exe
-├── _internal/            # Python runtime, Qt, assets and the sample (bundled)
-└── data/                 # created on first start; users keep their files here
-```
+- `Phone-Directory-x.y.z-Setup.exe`, from `packaging/installer.iss`;
+- `Phone-Directory-x.y.z-portable.zip`, the same program plus `portable.txt`.
 
-**Do not ship a `data` folder.** Because the download has none, unpacking a new version over an old
-one updates the program and leaves the user's contacts alone. Unpack it somewhere the user can
-write to (not `Program Files`).
+`pyinstaller phone_directory.spec` alone also works on Linux and macOS and produces
+`dist/Phone Directory/`; there is no installer for those systems.
 
-Build on the operating system you are targeting: a Windows `.exe` must be
-built on Windows.
+## Where contacts are kept
 
-## Automatic releases
+| Build | Contacts folder |
+|---|---|
+| From source | `data/` in the project |
+| Installed | the user's `%LOCALAPPDATA%\phone-directory\data` |
+| Portable (`portable.txt` beside the program) | `data/` beside the program |
 
-Pushing a tag such as `v1.2.0` runs `.github/workflows/release.yml`: it runs the tests, builds the
-Windows app with PyInstaller, zips it and attaches the zip to a
-GitHub release.
+The folder is created on first start from the bundled sample. **Never ship a `data` folder**, and
+never list one in `installer.iss`: an update would replace the user's contacts.
+
+## Publishing a release
+
+1. Set `__version__` in `phone_directory/__init__.py` and update `CHANGELOG.md`.
+2. Push a matching tag, such as `v1.2.0`, or create it on GitHub under **Releases → Draft a new
+   release → Choose a tag**, then **Publish**. The files are added about ten minutes later.
+
+`.github/workflows/release.yml` builds both files and runs `packaging/test_installer.ps1`, which
+installs, updates, runs and removes the real installer. It publishes the release only if all of
+that passes. The same checks, without publishing, run on every push that changes the program.

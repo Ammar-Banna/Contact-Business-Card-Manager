@@ -1,16 +1,32 @@
-name: Release
+name: Windows release
 
-# Push a tag such as v1.2.0 to build the Windows app and publish it as a GitHub release.
+# Builds the installer and the portable zip and tests them on Windows. Pushing a tag such as
+# v1.2.0 also publishes both files, but only if every test passed.
 on:
   push:
+    branches: ["**"]
     tags: ["v*"]
+    paths:  # not evaluated for tags
+      - "packaging/**"
+      - "phone_directory/**"
+      - "phone_directory.spec"
+      - "requirements.txt"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+# A newer push replaces an unfinished test run; a release is never interrupted.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
-  windows:
+  build:
+    name: Build and test the installer
     runs-on: windows-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -20,25 +36,78 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.txt
 
-      - name: Install
-        run: pip install -r requirements.txt pyinstaller
-
-      - name: Test before building
+      - name: Check that the tag matches the program version
+        if: github.ref_type == 'tag'
+        shell: pwsh
         run: |
-          pip install pytest
-          pytest -q
+          $version = python -c "import phone_directory; print(phone_directory.__version__)"
+          if ("v$version" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} but version $version" }
+
+      - name: Install
+        run: pip install -r requirements.txt pytest pyinstaller==6.22.3
+
+      - name: Install Inno Setup if the runner has none, or one without Arabic
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\Languages\Arabic.isl")) {
+            choco upgrade innosetup -y --no-progress
+          }
+
+      - name: Test the program
+        run: pytest -q
         env:
           QT_QPA_PLATFORM: offscreen
 
       - name: Build
-        run: pyinstaller phone_directory.spec
-
-      - name: Package
         shell: pwsh
-        run: Compress-Archive -Path "dist/Phone Directory" -DestinationPath "Phone-Directory-${{ github.ref_name }}-windows.zip"
+        run: |
+          ./packaging/build.ps1
+          # The same program labelled as an older version, to test updating.
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /DAppVersion=1.1.0 "/O$PWD\dist\old" packaging\installer.iss
 
-      - name: Publish release
+      - name: Test the installer
         shell: pwsh
+        run: |
+          $version = python -c "import phone_directory; print(phone_directory.__version__)"
+          ./packaging/test_installer.ps1 -Old (Get-Item dist\old\*.exe) -New (Get-Item dist\release\*.exe) -Zip (Get-Item dist\release\*.zip) -Version $version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: dist/release/
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: dist/screenshots/
+          if-no-files-found: ignore
+
+  publish:
+    name: Publish the release
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: release
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" "Phone-Directory-${{ github.ref_name }}-windows.zip" --title "${{ github.ref_name }}" --generate-notes
+        run: |
+          cd release
+          { sed "s/@TAG@/$GITHUB_REF_NAME/g" ../packaging/release-notes.md; echo; echo '```'; sha256sum *; echo '```'; } > ../notes.md
+          title="Phone Directory ${GITHUB_REF_NAME#v}"
+          # The release already exists when the tag was made on GitHub's "New release" page.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" *-Setup.exe *-portable.zip --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file ../notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" *-Setup.exe *-portable.zip --verify-tag --title "$title" --notes-file ../notes.md
+          fi
