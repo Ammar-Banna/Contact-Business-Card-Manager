@@ -160,8 +160,8 @@ Step "5. A standard user, without administrator rights" {
     Start-Process cmd.exe "/c set > $out" -Credential $credential -LoadUserProfile -UseNewEnvironment -WorkingDirectory C:\ -Wait
     Write-Host "  new:       $((Select-String -Path $out -Pattern '^LOCALAPPDATA=.*').Line)"
     # The way Windows starts it from a shortcut: with this user's own environment.
-    $start = "/c set `"LOCALAPPDATA=C:\Users\pdtester\AppData\Local`" && set `"USERPROFILE=C:\Users\pdtester`" && set `"TEMP=C:\Users\pdtester\AppData\Local\Temp`" && set `"TMP=C:\Users\pdtester\AppData\Local\Temp`" && start `"`" `"$Exe`""
-    Start-Process cmd.exe $start -Credential $credential -LoadUserProfile -UseNewEnvironment -WorkingDirectory C:\ -Wait
+    $command = "/c set `"LOCALAPPDATA=C:\Users\pdtester\AppData\Local`" && set `"USERPROFILE=C:\Users\pdtester`" && set `"TEMP=C:\Users\pdtester\AppData\Local\Temp`" && set `"TMP=C:\Users\pdtester\AppData\Local\Temp`" && start `"`" `"$Exe`""
+    Start-Process cmd.exe $command -Credential $credential -LoadUserProfile -UseNewEnvironment -WorkingDirectory C:\
     $home2 = "C:\Users\pdtester\AppData\Local\phone-directory"
     $line = Wait-Loaded "$home2\logs\phone-directory.log"
     Check ($line -like "Loaded 201 contacts*") "program works and starts with the sample"
@@ -183,6 +183,7 @@ Step "6. Silent removal keeps the contacts" {
 
 Step "7. Removal with the question answered: keep" {
     Install $New
+    $before = Hashes
     Uninstall-Interactive '^Keep my contacts' "uninstall-question"
     Check (-not (Test-Path $Exe)) "program removed"
     Check ((Hashes) -eq $before) "every user file is unchanged"

@@ -17,6 +17,11 @@ on:
 permissions:
   contents: read
 
+# A newer push replaces an unfinished test run; a release is never interrupted.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
 jobs:
   build:
     name: Build and test the installer
