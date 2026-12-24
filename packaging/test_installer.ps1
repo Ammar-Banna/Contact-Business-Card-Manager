@@ -82,8 +82,9 @@ function Click($pattern, $shot = "") {
                 foreach ($b in $w.FindAll("Descendants", $isButton)) {
                     if ($b.Current.Name -match $pattern) {
                         if ($shot) { Start-Sleep 1; Shot $shot }
+                        $label = $b.Current.Name -replace '\s+', ' '
                         $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                        Write-Host "  clicked: $($b.Current.Name -replace '\s+', ' ')"
+                        Write-Host "  clicked: $label"
                         return
                     }
                 }
@@ -100,7 +101,12 @@ function Uninstall-Interactive($choice, $shot) {
     foreach ($i in 1..40) { if (-not (Test-Path $Exe) -and -not (Entry)) { break }; Start-Sleep -Milliseconds 500 }
     Start-Sleep 2
 }
-function Hashes { (Get-ChildItem $User -Recurse -File -Exclude *.log*, app.lock | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" }) -join "`n" }
+function Hashes {
+    $files = @(Get-ChildItem $User -Recurse -File -Exclude *.log*, app.lock)
+    # Comparing nothing with nothing would always pass.
+    foreach ($name in "mine.csv", "settings.json") { if ($files.Name -notcontains $name) { throw "$name is missing" } }
+    ($files | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" }) -join "`n"
+}
 
 Remove-Item $User -Recurse -Force -ErrorAction SilentlyContinue
 

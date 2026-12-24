@@ -40,6 +40,21 @@ CI runs them on Linux (3 Python versions), Windows and macOS, plus `pip-audit`.
 Search index, one core: 200,000 contacts built in 0.5 s, 20 to 40 ms per search, 89 ms with typo
 matching. Import preview of 5,000 contacts 0.13 s, 200,000 contacts 5 s; Excel export 0.3 s and 9 s.
 
+## Installer (GitHub Actions, Windows)
+
+`packaging/test_installer.ps1` runs the real files before every release:
+
+| Check | Expected |
+|---|---|
+| Install | Program Files, desktop and Start menu shortcuts, one entry in Windows settings |
+| Update, twice | edited contacts and settings identical by hash, old program files gone |
+| Contacts beside the program | moved to AppData on first start, original kept |
+| Setup while the program runs | refuses, program undisturbed |
+| Standard user without administrator rights | cannot write to Program Files, program works |
+| Remove silently, or answer *Keep* | contacts identical by hash |
+| Remove and answer *Delete* | contacts folder gone |
+| Portable zip, and unpacking over it | contacts stay beside the program |
+
 ## Refactoring proof
 
 Splitting the card dialog into modules changed no behaviour: card images, window grabs, widget
@@ -47,6 +62,10 @@ geometry and printed/PDF output were identical pixel for pixel before and after.
 
 ## Not tested
 
-- The Windows release build on a real Windows machine beyond CI tests.
+- The installer on a personal computer. It was only run on GitHub's Windows Server machines, so
+  the SmartScreen warning, antivirus programs, the administrator prompt with a second person's
+  password, and Windows 10/11 Home were not seen.
+- Updating from an earlier published version: none exists. The update test uses the same program
+  labelled 1.1.0.
 - Printing on physical printers.
 - Screen readers (names are set, but not heard with NVDA/VoiceOver).
