@@ -29,7 +29,8 @@ never list one in `installer.iss`: an update would replace the user's contacts.
 ## Publishing a release
 
 1. Set `__version__` in `phone_directory/__init__.py` and update `CHANGELOG.md`.
-2. Push a matching tag, such as `v1.2.0`.
+2. Push a matching tag, such as `v1.2.0`, or create it on GitHub under **Releases → Draft a new
+   release → Choose a tag**, then **Publish**. The files are added about ten minutes later.
 
 `.github/workflows/release.yml` builds both files and runs `packaging/test_installer.ps1`, which
 installs, updates, runs and removes the real installer. It publishes the release only if all of

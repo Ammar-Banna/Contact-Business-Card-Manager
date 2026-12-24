@@ -103,4 +103,11 @@ jobs:
         run: |
           cd release
           { sed "s/@TAG@/$GITHUB_REF_NAME/g" ../packaging/release-notes.md; echo; echo '```'; sha256sum *; echo '```'; } > ../notes.md
-          gh release create "$GITHUB_REF_NAME" *-Setup.exe *-portable.zip --verify-tag --title "Phone Directory ${GITHUB_REF_NAME#v}" --notes-file ../notes.md
+          title="Phone Directory ${GITHUB_REF_NAME#v}"
+          # The release already exists when the tag was made on GitHub's "New release" page.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" *-Setup.exe *-portable.zip --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file ../notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" *-Setup.exe *-portable.zip --verify-tag --title "$title" --notes-file ../notes.md
+          fi
