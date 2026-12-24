@@ -186,3 +186,15 @@ def test_huge_lists_are_capped_and_say_so(window, monkeypatch):
     assert window.tree.topLevelItemCount() == 1
     assert "Showing" not in window.status_label.text()
     assert window.status_label.text().startswith("2 contacts")
+
+
+def test_every_sample_extension_is_shown_in_full(qapp):
+    """Regression: some four-digit extensions were cut to "46..."."""
+    from PyQt6.QtGui import QFont, QFontMetrics
+
+    from phone_directory.ui.main_window import NUMBER_WIDTH
+
+    font = QFont(qapp.font())
+    font.setPixelSize(18)  # styles.RESULTS_TREE
+    padding = 16
+    assert QFontMetrics(font).horizontalAdvance("444444") + padding <= NUMBER_WIDTH

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 from phone_directory.core.directory import DirectoryError
+from phone_directory.i18n import tr
 
 #: Hard limits. A contact file is untrusted input: these stop a huge or hostile file
 #: from exhausting memory or time.
@@ -27,8 +28,12 @@ def check_size(path: Path) -> None:
     size = path.stat().st_size
     if size > max_file_bytes():
         raise DirectoryError(
-            f"{path.name} is too large ({size / 1e6:.1f} MB; the limit is "
-            f"{max_file_bytes() / 1e6:.0f} MB)."
+            tr(
+                "{file} is too large ({size:.1f} MB; the limit is {limit:.0f} MB).",
+                file=path.name,
+                size=size / 1e6,
+                limit=max_file_bytes() / 1e6,
+            )
         )
 
 

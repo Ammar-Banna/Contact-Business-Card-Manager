@@ -3,9 +3,15 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-24
 
 ### Added
+- Arabic interface, right-to-left, switchable from the **⋯** menu without a restart.
+- Import preview with new/known counts and the rows to check, all-or-nothing copying, and
+  *Undo last import*.
+- Export of the whole directory to Excel or CSV.
+- Search that tolerates Arabic spelling variants, accents, word order and typos.
+- **⋯** menu: sources and their errors, error log folder, shortcuts (<kbd>F1</kbd>), version.
 - **Multiple sources**: Excel, CSV, vCard and JSON, merged and de-duplicated; import with the
   **+** button or drag and drop; `PHONE_DIRECTORY_SOURCES`, `PHONE_DIRECTORY_MAX_MB`.
 - Protection against hostile files (XML/zip bombs, size and row limits) and hostile text
@@ -18,7 +24,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI on Windows and macOS, dependency audit, Dependabot, tag-triggered Windows release build.
 - `SECURITY.md`, `docs/VERIFICATION.md`.
 
+### Fixed
+- Unpacking a new release over an old one replaced the user's contact file.
+- Some four-digit extensions were cut off in the list.
+- Importing froze the window, and importing with `PHONE_DIRECTORY_SOURCES` set could copy files
+  to a folder that is not read.
+- Broken CSV lines were skipped without telling anyone.
+
 ### Changed
+- Removed the large logo and title banner from the main window; the list starts higher.
+- Error messages no longer show technical details.
 - The app font is now **Tajawal** (SIL OFL, regular and bold), replacing a font with an unclear licence.
 - Only `Name` is required now; column names are matched by alias (English/Arabic).
 - `card_dialog.py` split into `widgets.py`, `card_output.py` and the dialog (no behaviour change).

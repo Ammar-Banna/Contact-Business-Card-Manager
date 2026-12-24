@@ -11,6 +11,7 @@ from PyQt6.QtCore import QThread, pyqtSignal
 
 from phone_directory.core.directory import DirectoryError
 from phone_directory.core.sources import load_all
+from phone_directory.i18n import tr
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +54,7 @@ class LoadingThread(QThread):
         raise AssertionError("unreachable")  # pragma: no cover
 
     def run(self) -> None:
-        logger.info("Loading contacts from %s", ", ".join(map(str, self.locations)))
+        logger.info("Loading contacts from %s", ", ".join(p.name for p in self.locations))
         self.progress_updated.emit(10)
         try:
             result = self._load_with_retries()
@@ -63,7 +64,9 @@ class LoadingThread(QThread):
             return
         except Exception:
             logger.exception("Unexpected error while loading the contacts")
-            self.error_occurred.emit("Loading failed: unexpected error (see log).")
+            self.error_occurred.emit(
+                tr("Something unexpected went wrong. Details are in the error log.")
+            )
             return
         self.progress_updated.emit(100)
         logger.info("Loaded %d contacts from %d file(s)", len(result.df), len(result.sources))

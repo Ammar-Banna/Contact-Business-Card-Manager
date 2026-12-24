@@ -54,8 +54,20 @@ the others still load. If a reload fails entirely, the previous data stays on sc
 
 ## Importing
 
-The **+** button (or dropping files onto the window) parses each file first; only valid files are
-copied into `data/`, under a safe name, and never over an existing file.
+The **+** button (or dropping files onto the window) reads each file first and shows a preview:
+how many contacts are new, how many are already known, and the rows to check (broken CSV lines,
+invalid e-mails, names without any contact details). After you confirm, the files are copied into
+the first folder being read (`data/` by default), under a safe name and never over an existing
+file. If one copy fails, all of them are removed again.
+
+*Undo last import* (in the **⋯** menu, until the app is closed) moves the copies to the recycle
+bin. It refuses if you edited a copy in the meantime.
+
+## Exporting
+
+**⋯ → Export all contacts** writes the merged list to `.xlsx` or `.csv`. An exported workbook can
+be used as a source again without losing anything. Text that a spreadsheet would run as a formula
+is stored as text; in CSV it gets a leading `'`.
 
 ## Editing while the app is running
 
@@ -64,6 +76,12 @@ is retried automatically.
 
 ## Search
 
-Matches name, extension and e-mail. Phone numbers are matched by digits only once at least
-6 digits are typed. Searching waits 150 ms after the last keystroke. Above 20,000 results the list
-shows the first 20,000 with a note to type more.
+Every word typed must appear in the name, extension or e-mail, in any order. Phone numbers are
+matched once at least 6 digits are typed. These differences are ignored:
+
+- upper/lower case and accents (`jose` finds `José`);
+- Arabic hamza forms, vowel marks, `ة`/`ه`, `ى`/`ي`, `عبد الله`/`عبدالله`, and Arabic digits.
+
+Only when nothing matches, names spelled almost the same are shown, and the footer says so.
+Above 20,000 contacts the search waits 150 ms after the last keystroke, and the list shows the
+first 20,000 results.

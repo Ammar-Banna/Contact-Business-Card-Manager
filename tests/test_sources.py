@@ -9,12 +9,17 @@ import pytest
 from phone_directory.core.directory import (
     DirectoryError,
     clean_value,
-    filter_contacts,
     merge_contacts,
     normalize,
 )
-from phone_directory.core.importer import import_files, safe_name, unique_path
+from phone_directory.core.importer import import_files, inspect_files, safe_name, unique_path
+from phone_directory.core.search import SearchIndex
 from phone_directory.core.sources import discover, load_all, read_source
+
+
+def find(df, term):
+    return SearchIndex(df).search(term).rows
+
 
 CSV = (
     "Name,Email,Mobile,Department\nAli Hassan,ali@x.com,+966 50 111 2222,IT\nSara,sara@x.com,,HR\n"
@@ -170,10 +175,10 @@ def test_search_matches_email_and_phone_digits():
             }
         )
     )
-    assert len(filter_contacts(df, "corp.com")) == 1
-    assert len(filter_contacts(df, "549182")) == 1  # phone, ignoring spaces
-    assert len(filter_contacts(df, "9182")) == 0  # short digit queries only match extensions
-    assert len(filter_contacts(df, "5803")) == 1
+    assert len(find(df, "corp.com")) == 1
+    assert len(find(df, "549182")) == 1  # phone, ignoring spaces
+    assert len(find(df, "9182")) == 0  # short digit queries only match extensions
+    assert len(find(df, "5803")) == 1
 
 
 # ------------------------------------------------------------ hostile input
@@ -240,19 +245,19 @@ def test_import_copies_valid_files_and_never_overwrites(tmp_path):
     good = write(src / "people.csv", CSV)
     first = import_files([good], dest)
     second = import_files([good], dest)
-    assert [p.name for p in first.imported] == ["people.csv"]
-    assert [p.name for p in second.imported] == ["people (2).csv"]
+    assert [f.path.name for f in first] == ["people.csv"]
+    assert [f.path.name for f in second] == ["people (2).csv"]
     assert len(list(dest.iterdir())) == 2
 
 
-def test_import_rejects_bad_files_without_copying(tmp_path):
+def test_inspection_rejects_bad_files_without_copying(tmp_path):
     src, dest = tmp_path / "in", tmp_path / "data"
     src.mkdir()
-    result = import_files(
+    result = inspect_files(
         [write(src / "a.json", "{bad"), write(src / "b.txt", "x"), write(src / "c.csv", "Name\n")],
-        dest,
+        None,
     )
-    assert not result.imported
+    assert not result.valid
     assert len(result.rejected) == 3
     assert not dest.exists() or not list(dest.iterdir())
 

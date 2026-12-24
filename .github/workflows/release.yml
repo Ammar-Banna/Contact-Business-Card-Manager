@@ -33,10 +33,6 @@ jobs:
       - name: Build
         run: pyinstaller phone_directory.spec
 
-      - name: Add the editable data folder next to the executable
-        shell: pwsh
-        run: Copy-Item -Recurse data "dist/Phone Directory/data"
-
       - name: Package
         shell: pwsh
         run: Compress-Archive -Path "dist/Phone Directory" -DestinationPath "Phone-Directory-${{ github.ref_name }}-windows.zip"

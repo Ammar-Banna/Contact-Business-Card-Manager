@@ -10,6 +10,7 @@ import pandas as pd
 
 from phone_directory.core.directory import DirectoryError
 from phone_directory.core.sources.base import MAX_ROWS, MAX_UNCOMPRESSED_BYTES
+from phone_directory.i18n import tr
 
 
 def _require_safe_xml() -> None:
@@ -21,7 +22,10 @@ def _require_safe_xml() -> None:
 
     if not getattr(openpyxl_xml, "DEFUSEDXML", False):
         raise DirectoryError(
-            "Reading Excel files safely requires the 'defusedxml' package (pip install defusedxml)."
+            tr(
+                "Reading Excel files safely requires the 'defusedxml' package "
+                "(pip install defusedxml)."
+            )
         )
 
 
@@ -31,9 +35,11 @@ def _check_archive(path: Path, data: io.BytesIO) -> None:
         with zipfile.ZipFile(data) as archive:
             total = sum(info.file_size for info in archive.infolist())
     except zipfile.BadZipFile as exc:
-        raise DirectoryError(f"{path.name} is not a valid Excel workbook.") from exc
+        raise DirectoryError(tr("{file} is not a valid Excel workbook.", file=path.name)) from exc
     if total > MAX_UNCOMPRESSED_BYTES:
-        raise DirectoryError(f"{path.name} expands to an unreasonable size and was rejected.")
+        raise DirectoryError(
+            tr("{file} expands to an unreasonable size and was rejected.", file=path.name)
+        )
 
 
 def read(path: Path) -> pd.DataFrame:
@@ -47,5 +53,7 @@ def read(path: Path) -> pd.DataFrame:
         data, sheet_name=0, dtype=str, keep_default_na=False, engine="openpyxl", nrows=MAX_ROWS + 1
     )
     if len(df) > MAX_ROWS:
-        raise DirectoryError(f"{path.name} has more than {MAX_ROWS:,} rows.")
+        raise DirectoryError(
+            tr("{file} has more than {limit:,} contacts.", file=path.name, limit=MAX_ROWS)
+        )
     return df

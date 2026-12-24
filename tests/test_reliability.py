@@ -67,7 +67,7 @@ def test_persistent_failure_reports_after_all_retries(qapp, monkeypatch, fast_re
 def test_unexpected_exception_is_reported_not_raised(qapp, monkeypatch, fast_retries):
     monkeypatch.setattr(loader_thread, "load_all", lambda _l: 1 / 0)
     out = run_thread(LoadingThread([config.DATA_DIR]))
-    assert "unexpected error" in out["error"]
+    assert "unexpected went wrong" in out["error"]
 
 
 def test_exception_hook_logs_and_does_not_abort(qapp, monkeypatch, caplog):

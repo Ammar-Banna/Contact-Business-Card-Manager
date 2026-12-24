@@ -14,6 +14,8 @@ hostile text inside a contact.
 | E-mail header injection through `mailto:` | Addresses are validated strictly before the link is opened |
 | Bidirectional spoofing, control characters | Stripped when data is cleaned |
 | Predictable temp files when sharing a card | Private `0700` temp folder, random name, removed on exit |
+| Formulas in exported files (CSV/Excel injection) | Stored as text |
+| Technical details in error messages | Messages are plain; details go to the log |
 | Personal data in logs | Debug log records counts and file names, never names, numbers or e-mails |
 | Two copies fighting over a file | Single instance per user |
 | Vulnerable dependencies | `pip-audit` in CI, Dependabot weekly updates |

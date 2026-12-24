@@ -25,6 +25,17 @@ def wait_for(thread, timeout_ms=10000):
         loop.exec()
 
 
+def wait_until(condition, timeout_ms=10000):
+    """Run the event loop until *condition* holds."""
+    from PyQt6.QtTest import QTest
+
+    for _ in range(timeout_ms // 10):
+        if condition():
+            return
+        QTest.qWait(10)
+    raise AssertionError("timed out")
+
+
 def test_main_window_loads_and_searches(qapp):
     from phone_directory.ui.main_window import PhoneDirectoryApp
 
@@ -152,8 +163,9 @@ def test_import_adds_a_second_source_and_reloads(qapp, monkeypatch, tmp_path):
     qapp.processEvents()
     assert window.tree.topLevelItemCount() == 1
 
-    window.import_paths([str(incoming)])
-    wait_for(window.loading_thread)
+    monkeypatch.setattr(window.transfer, "confirm", lambda preview: True)
+    window.transfer.import_paths([str(incoming)])
+    wait_until(lambda: not window.transfer.busy and len(window.df) == 2)
     qapp.processEvents()
     assert window.tree.topLevelItemCount() == 2
     assert "2 sources" in window._status_text()
@@ -175,7 +187,8 @@ def test_rejected_import_reports_and_changes_nothing(qapp, monkeypatch, tmp_path
     window = PhoneDirectoryApp()
     wait_for(window.loading_thread)
     qapp.processEvents()
-    window.import_paths([str(bad)])
+    window.transfer.import_paths([str(bad)])
+    wait_until(lambda: not window.transfer.busy)
     assert window.status_label.text().startswith("Import failed")
     assert [p.name for p in data.iterdir()] == ["first.csv"]
     window.close()

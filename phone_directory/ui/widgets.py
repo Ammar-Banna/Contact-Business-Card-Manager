@@ -9,7 +9,7 @@ from PyQt6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QSize, Qt, py
 from PyQt6.QtGui import QFont, QFontMetrics, QIcon, QPainter, QPixmap
 from PyQt6.QtWidgets import QApplication, QFrame, QLabel, QPushButton, QWidget
 
-from phone_directory import config
+from phone_directory import config, i18n
 from phone_directory.config import Colors as C
 from phone_directory.utils.helpers import plain_tooltip
 
@@ -145,6 +145,13 @@ def menu_button(
         button.setIcon(QIcon(config.icon(icon)))
         button.setIconSize(QSize(2 * P, 2 * P))
     return button
+
+
+def apply_layout_direction() -> None:
+    """Mirror the interface when its language is written from right to left."""
+    QApplication.setLayoutDirection(
+        Qt.LayoutDirection.RightToLeft if i18n.is_rtl() else Qt.LayoutDirection.LeftToRight
+    )
 
 
 def image_label(path: str, size: tuple[int, int], fallback: str = "") -> QLabel:

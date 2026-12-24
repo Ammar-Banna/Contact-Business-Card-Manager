@@ -15,8 +15,10 @@ from pathlib import Path
 import pandas as pd
 
 from phone_directory.core.directory import DirectoryError, merge_contacts, normalize
+from phone_directory.core.search import SearchIndex
 from phone_directory.core.sources import csvfile, excel, jsonfile, vcard
 from phone_directory.core.sources.base import check_size
+from phone_directory.i18n import tr
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +49,8 @@ class LoadResult:
     df: pd.DataFrame
     sources: list[SourceInfo] = field(default_factory=list)
 
+    index: SearchIndex | None = None
+
     @property
     def failed(self) -> list[SourceInfo]:
         return [s for s in self.sources if s.error]
@@ -62,10 +66,10 @@ def read_source(path: str | Path) -> pd.DataFrame:
     """Read and clean one file; the ``Source`` column holds the file name."""
     path = Path(path)
     if not path.is_file():
-        raise DirectoryError(f"File not found: {path}")
+        raise DirectoryError(tr("File not found: {file}", file=str(path)))
     reader = READERS.get(path.suffix.lower())
     if reader is None:
-        raise DirectoryError(f"Unsupported file type: {path.suffix or path.name}")
+        raise DirectoryError(tr("Unsupported file type: {type}", type=path.suffix or path.name))
     check_size(path)
     try:
         raw = reader(path)
@@ -74,9 +78,23 @@ def read_source(path: str | Path) -> pd.DataFrame:
         raise
     except Exception as exc:  # parsers raise many different exception types
         logger.debug("Reader failure for %s", path.name, exc_info=True)
-        raise DirectoryError(f"Could not read {path.name}: {exc}") from exc
+        # The parser's own message is technical and may quote file contents: log only its type.
+        logger.warning("Reader failure (%s) in a %s file", type(exc).__name__, path.suffix)
+        raise DirectoryError(
+            tr(
+                "Could not read {file}. The file may be damaged, or it is not really a "
+                "{type} file. Open it in its own program and save it again.",
+                file=path.name,
+                type=path.suffix,
+            )
+        ) from exc
     df["Source"] = path.name
     return df
+
+
+def skipped_lines(path: Path) -> list[int]:
+    """Line numbers the reader had to skip (only delimited text can have broken lines)."""
+    return csvfile.skipped_lines(path) if path.suffix.lower() in (".csv", ".tsv") else []
 
 
 def discover(locations: Iterable[str | Path]) -> tuple[list[Path], list[SourceInfo]]:
@@ -97,7 +115,9 @@ def discover(locations: Iterable[str | Path]) -> tuple[list[Path], list[SourceIn
         elif location.is_file():
             files.append(location)
         else:
-            problems.append(SourceInfo(location, error=f"File not found: {location}"))
+            problems.append(
+                SourceInfo(location, error=tr("File not found: {file}", file=str(location)))
+            )
     return list(dict.fromkeys(files)), problems
 
 
@@ -121,8 +141,9 @@ def load_all(locations: Iterable[str | Path]) -> LoadResult:
         sources.append(info)
 
     if not files and not sources:
-        where = ", ".join(str(p) for p in locations) or "(no location configured)"
-        raise DirectoryError(f"No contact files found in: {where}")
+        where = ", ".join(str(p) for p in locations)
+        raise DirectoryError(tr("No contact files found in: {place}", place=where))
     if sources and all(s.error for s in sources):
-        raise DirectoryError(sources[0].error or "Could not load any contact file.")
-    return LoadResult(merge_contacts(frames), sources)
+        raise DirectoryError(sources[0].error or tr("Could not load any contact file."))
+    df = merge_contacts(frames)
+    return LoadResult(df, sources, SearchIndex(df))

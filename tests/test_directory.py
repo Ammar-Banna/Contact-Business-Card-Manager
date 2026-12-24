@@ -10,11 +10,15 @@ from phone_directory.core.directory import (
     DirectoryError,
     clean_value,
     contact_at,
-    filter_contacts,
     normalize,
 )
+from phone_directory.core.search import SearchIndex
 from phone_directory.core.sources import read_source
 from phone_directory.utils.helpers import digits_only
+
+
+def find(df, term):
+    return SearchIndex(df).search(term).rows
 
 
 @pytest.mark.parametrize(
@@ -81,28 +85,28 @@ def people():
 
 
 def test_filter_is_case_insensitive(people):
-    assert list(filter_contacts(people, "aaron")["Name"]) == ["Aaron Smith"]
+    assert list(find(people, "aaron")["Name"]) == ["Aaron Smith"]
 
 
 def test_filter_by_number(people):
-    assert list(filter_contacts(people, "246")["Name"]) == ["Kyle Dixon", "Bobby Walker"]
+    assert list(find(people, "246")["Name"]) == ["Kyle Dixon", "Bobby Walker"]
 
 
 def test_filter_arabic(people):
-    assert list(filter_contacts(people, "محمد")["Name"]) == ["محمد علي"]
+    assert list(find(people, "محمد")["Name"]) == ["محمد علي"]
 
 
 def test_filter_treats_regex_characters_literally(people):
-    assert filter_contacts(people, "(").empty
+    assert find(people, "(").empty
 
 
 def test_empty_search_returns_everything(people):
-    assert len(filter_contacts(people, "   ")) == len(people)
+    assert len(find(people, "   ")) == len(people)
 
 
 def test_contact_at_uses_row_not_extension(people):
     """Two people share extension 2460; each row must resolve to its own person."""
-    results = filter_contacts(people, "2460")
+    results = find(people, "2460")
     names = [contact_at(people, index)["Name"] for index in results.index]
     assert names == ["Kyle Dixon", "Bobby Walker"]
 

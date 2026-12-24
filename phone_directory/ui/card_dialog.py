@@ -41,6 +41,7 @@ from PyQt6.QtWidgets import (
 
 from phone_directory import config
 from phone_directory.config import Colors as C
+from phone_directory.i18n import tr
 from phone_directory.ui.card_output import (
     IMAGE_SCALE,
     configure_printer,
@@ -60,9 +61,6 @@ from phone_directory.utils.helpers import digits_only, is_valid_email
 
 logger = logging.getLogger(__name__)
 
-#: Placeholder shown for empty fields.
-EMPTY = "N/A"
-
 
 def landline_text(extension: str) -> str:
     """Full landline number for *extension*, or ``"Ext. N"`` without a prefix."""
@@ -70,7 +68,7 @@ def landline_text(extension: str) -> str:
         return ""
     if config.LANDLINE_PREFIX:
         return f"{config.LANDLINE_PREFIX}{extension}"
-    return f"Ext. {extension}"
+    return tr("Ext. {number}", number=extension)
 
 
 class BusinessCardDialog(QDialog):
@@ -83,7 +81,7 @@ class BusinessCardDialog(QDialog):
         self.mobile = data.get("Phone", "")
         self._drag_offset: QPoint | None = None
 
-        self.setWindowTitle(f"Business Card - {data.get('Name', '')}")
+        self.setWindowTitle(tr("Business card: {name}", name=data.get("Name", "")))
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
@@ -115,6 +113,8 @@ class BusinessCardDialog(QDialog):
     def _create_card(self) -> None:
         self.card = QFrame(self)
         self.card.setObjectName("mainCard")
+        # The card looks the same in every language, and phone numbers must not be reordered.
+        self.card.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         self.card.setStyleSheet(f"""
             #mainCard {{
                 background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
@@ -149,8 +149,8 @@ class BusinessCardDialog(QDialog):
         close_button = QPushButton("✕", self)
         size = (P // 2) * 3
         close_button.setFixedSize(size, size)
-        close_button.setToolTip("Close (Esc)")
-        close_button.setAccessibleName("Close")
+        close_button.setToolTip(tr("Close (Esc)"))
+        close_button.setAccessibleName(tr("Close"))
         close_button.setStyleSheet(f"""
             QPushButton {{
                 font-family: "Segoe UI"; background-color: lightgray; color: {C.TEXT_DARK};
@@ -166,7 +166,7 @@ class BusinessCardDialog(QDialog):
         name_label.move(2 * P, 2 * P)
         fit_text(
             name_label,
-            self.data.get("Name") or EMPTY,
+            self.data.get("Name") or tr("N/A"),
             text_right_edge - name_label.x(),
             2 * P,
             P + 2,
@@ -180,10 +180,10 @@ class BusinessCardDialog(QDialog):
             (
                 "email_icon.png",
                 self.email,
-                "Send an email",
+                tr("Send an email"),
                 self.open_email if is_valid_email(self.email) else None,
             ),
-            ("phone_icon.png", self.mobile, "Open a WhatsApp chat", self.open_whatsapp),
+            ("phone_icon.png", self.mobile, tr("Open a WhatsApp chat"), self.open_whatsapp),
             (
                 "telephone_icon.png",
                 landline_text(extension),
@@ -198,7 +198,7 @@ class BusinessCardDialog(QDialog):
 
             label = ClickableLabel(self.card)
             label.move(icon.x() + icon.width() + P, y)
-            fit_text(label, text or EMPTY, text_right_edge - label.x(), P + P // 2, P - 2)
+            fit_text(label, text or tr("N/A"), text_right_edge - label.x(), P + P // 2, P - 2)
             label.setMinimumHeight(icon.height())
             if text and action:
                 label.setToolTip(tooltip)
@@ -227,10 +227,10 @@ class BusinessCardDialog(QDialog):
             self,
             2 * P,
             "print_icon.png",
-            "Print",
+            tr("Print"),
             [
-                ("Card", "Print on 9x5 cm card stock", lambda: self.print_card("Card")),
-                ("A4", "Print on A4 paper", lambda: self.print_card("A4")),
+                (tr("Card"), tr("Print on 9x5 cm card stock"), lambda: self.print_card("Card")),
+                ("A4", tr("Print on A4 paper"), lambda: self.print_card("A4")),
             ],
         )
 
@@ -239,8 +239,8 @@ class BusinessCardDialog(QDialog):
         self.share_button.setIconSize(QSize(2 * P, 2 * P))
         self.share_button.setFixedSize(7 * P, 5 * P)
         self.share_button.move(11 * P, 18 * P)
-        self.share_button.setToolTip("Share (open as image)")
-        self.share_button.setAccessibleName("Share")
+        self.share_button.setToolTip(tr("Share (open as image)"))
+        self.share_button.setAccessibleName(tr("Share"))
         self.share_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.share_button.setStyleSheet(f"""
             QPushButton {{
@@ -255,11 +255,11 @@ class BusinessCardDialog(QDialog):
             self,
             20 * P,
             "export_icon.png",
-            "Export",
+            tr("Export"),
             [
-                ("Card", "Export as a 9x5 cm PDF", lambda: self.export_as_pdf("Card")),
-                ("A4", "Export as an A4 PDF", lambda: self.export_as_pdf("A4")),
-                ("Image", "Export as a PNG image", self.export_as_image),
+                (tr("Card"), tr("Export as a 9x5 cm PDF"), lambda: self.export_as_pdf("Card")),
+                ("A4", tr("Export as an A4 PDF"), lambda: self.export_as_pdf("A4")),
+                (tr("Image"), tr("Export as a PNG image"), self.export_as_image),
             ],
         )
 
@@ -267,11 +267,11 @@ class BusinessCardDialog(QDialog):
             self,
             29 * P,
             "copy_icon.png",
-            "Copy",
+            tr("Copy"),
             [
-                ("Card", "Copy the card as an image", self.copy_card_to_clipboard),
-                ("Number", "Copy the mobile number", lambda: self._copy_text(self.mobile)),
-                ("Email", "Copy the email address", lambda: self._copy_text(self.email)),
+                (tr("Card"), tr("Copy the card as an image"), self.copy_card_to_clipboard),
+                (tr("Number"), tr("Copy the mobile number"), lambda: self._copy_text(self.mobile)),
+                (tr("Email"), tr("Copy the email address"), lambda: self._copy_text(self.email)),
             ],
         )
 
@@ -316,20 +316,27 @@ class BusinessCardDialog(QDialog):
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
         configure_printer(printer, size_type)
         dialog = QPrintDialog(printer, self)
-        dialog.setWindowTitle(f"Print business card ({size_type})")
+        dialog.setWindowTitle(tr("Print business card"))
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         try:
             render_to_printer(self.card, printer, size_type)
-        except Exception as exc:
+        except Exception:
             logger.exception("Printing failed")
-            QMessageBox.critical(self, "Printing Error", f"Could not print the card:\n{exc}")
+            QMessageBox.critical(
+                self,
+                tr("Print"),
+                tr(
+                    "Could not print the card. Check that the printer is on and connected, "
+                    "then try again."
+                ),
+            )
 
     def share_card(self) -> None:
         """Save the card as a PNG in a private temp folder and open it with the default app."""
         path = private_temp_dir() / "business_card.png"
         if not self.card_image().save(str(path), "PNG"):
-            QMessageBox.critical(self, "Error", "Could not create the image to share.")
+            QMessageBox.critical(self, tr("Share"), tr("Could not create the image to share."))
             return
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
         self.close()
@@ -342,19 +349,28 @@ class BusinessCardDialog(QDialog):
         return path if path.lower().endswith(suffix) else path + suffix
 
     def export_as_image(self) -> None:
-        path = self._ask_save_path("Save Image", "PNG Files (*.png)", ".png")
+        path = self._ask_save_path(tr("Save image"), "PNG (*.png)", ".png")
         if path and not self.card_image().save(path, "PNG"):
-            QMessageBox.critical(self, "Error", f"Could not save the image to:\n{path}")
+            QMessageBox.critical(
+                self, tr("Save image"), tr("Could not save the image. Choose another folder.")
+            )
 
     def export_as_pdf(self, size_type: str) -> None:
-        path = self._ask_save_path(f"Save PDF ({size_type})", "PDF Files (*.pdf)", ".pdf")
+        path = self._ask_save_path(tr("Save PDF"), "PDF (*.pdf)", ".pdf")
         if not path:
             return
         try:
             self.write_pdf(path, size_type)
-        except Exception as exc:
+        except Exception:
             logger.exception("PDF export failed")
-            QMessageBox.critical(self, "Error", f"Could not export the PDF:\n{exc}")
+            QMessageBox.critical(
+                self,
+                tr("Save PDF"),
+                tr(
+                    "Could not save the PDF. Close it if it is open in another program, or choose "
+                    "another folder."
+                ),
+            )
 
     def write_pdf(self, path: str, size_type: str) -> None:
         """Write the card to *path* as a PDF ("Card" = 9x5 cm page, "A4" = A4 page)."""
