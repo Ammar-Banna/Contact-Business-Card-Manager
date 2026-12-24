@@ -8,6 +8,7 @@ from.
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -76,14 +77,34 @@ def source_locations() -> list[Path]:
     return [Path(single)] if single else [DATA_DIR]
 
 
+def import_dir() -> Path | None:
+    """Folder that imported files are copied to, or ``None`` when only fixed files are read.
+
+    It must be one of the folders being read, otherwise imports would seem to vanish.
+    """
+    if not os.environ.get("PHONE_DIRECTORY_SOURCES") and not os.environ.get("PHONE_DIRECTORY_FILE"):
+        return DATA_DIR
+    return next((p for p in source_locations() if p.is_dir()), None)
+
+
+def create_sample_data() -> None:
+    """Give a freshly installed build some contacts to show.
+
+    The download holds the sample apart from ``data``, so unpacking a new version over an
+    old one can never overwrite the user's own files.
+    """
+    if getattr(sys, "frozen", False) and not DATA_DIR.exists():
+        shutil.copytree(RESOURCE_ROOT / "sample", DATA_DIR)
+
+
 APP_FONT_FILES = (FONTS_DIR / "Tajawal-Regular.ttf", FONTS_DIR / "Tajawal-Bold.ttf")
 
 #: Window/taskbar icon.
 APP_ICON_FILE = BRANDING_DIR / "icon.ico"
 
-#: Logo shown on the splash screen, in the main window header and on every
-#: business card. Replace ``assets/branding/logo.png`` with your organisation's
-#: logo, or point the ``PHONE_DIRECTORY_LOGO`` environment variable at another image.
+#: Logo shown on the splash screen and on every business card. Replace
+#: ``assets/branding/logo.png`` with your organisation's logo, or point the
+#: ``PHONE_DIRECTORY_LOGO`` environment variable at another image.
 LOGO_FILE = Path(os.environ.get("PHONE_DIRECTORY_LOGO", BRANDING_DIR / "logo.png"))
 
 

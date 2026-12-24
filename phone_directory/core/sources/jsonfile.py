@@ -27,7 +27,7 @@ def read(path: Path) -> pd.DataFrame:
     try:
         data = json.loads(read_text(path))
     except (json.JSONDecodeError, RecursionError) as exc:
-        raise DirectoryError(f"{path.name} is not valid JSON: {exc}") from exc
+        raise DirectoryError(f"{path.name} is not valid JSON.") from exc
     if isinstance(data, dict):
         data = next((data[k] for k in _LIST_KEYS if isinstance(data.get(k), list)), None)
     if not isinstance(data, list):

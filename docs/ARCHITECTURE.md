@@ -10,14 +10,19 @@ phone_directory/
 ├── app.py               # QApplication, logging, crash hook, single-instance lock
 ├── config.py            # paths, colours, environment settings
 ├── core/                # no Qt
-│   ├── directory.py     # clean, map columns, merge, de-duplicate, search
-│   ├── importer.py      # validate then copy imported files
+│   ├── directory.py     # clean, map columns, merge, de-duplicate
+│   ├── search.py        # spelling-tolerant search over a prebuilt index
+│   ├── importer.py      # inspect files, then copy all or nothing
+│   ├── exporter.py      # write the merged list to xlsx/csv
+│   ├── files.py         # atomic writes: temp file, fsync, rename
 │   ├── loader_thread.py # QThread: load all sources, with retries
 │   └── sources/         # one reader per format + discovery and limits
 ├── ui/
 │   ├── main_window.py   # splash, search, list, empty state, minimize bar, drag-and-drop
 │   ├── card_dialog.py   # business card layout and actions
 │   ├── card_output.py   # render to image, print, PDF
+│   ├── transfer.py      # ContactTransfer: import, undo, export on a TaskThread
+│   ├── dialogs.py       # import preview, sources, shortcuts, about
 │   ├── widgets.py       # SlideMenu, ImageWidget, ClickableLabel, helpers
 │   └── styles.py        # style sheets
 └── utils/helpers.py
@@ -61,6 +66,12 @@ flowchart LR
     E -->|ok| F[refresh list]
     E -->|error| G[keep old data, show error]
 ```
+
+## Why there is no database
+
+The app never edits contacts: the files are the only source of truth, and editing them in Excel is
+the point. A database would add a second copy to keep in sync, schema migrations and backups, while
+search already takes milliseconds. Reconsider if contacts ever become editable inside the app.
 
 ## Scale
 

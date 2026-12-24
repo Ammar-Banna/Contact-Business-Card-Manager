@@ -1,4 +1,4 @@
-"""Cleaning, merging and searching contacts. This module has no Qt dependency."""
+"""Cleaning and merging contacts. This module has no Qt dependency."""
 
 from __future__ import annotations
 
@@ -18,10 +18,6 @@ REQUIRED_COLUMNS: tuple[str, ...] = ("Name",)
 
 #: Longer values are cut, so a hostile or broken file cannot flood the interface.
 MAX_FIELD_LENGTH = 256
-
-#: A phone query must have at least this many digits to also search phone numbers,
-#: so a 4-digit extension search does not match random mobile numbers.
-MIN_PHONE_QUERY_DIGITS = 6
 
 
 class DirectoryError(Exception):
@@ -213,25 +209,6 @@ def merge_contacts(frames: list[pd.DataFrame]) -> pd.DataFrame:
     out = out.sort_values(["_order"]).drop(columns="_order")
     out = out.iloc[out["Name"].str.casefold().argsort(kind="stable")]
     return out.reset_index(drop=True)
-
-
-# ---------------------------------------------------------------- searching
-def filter_contacts(df: pd.DataFrame, term: str) -> pd.DataFrame:
-    """Return the rows matching *term* (case-insensitive) in name, extension or e-mail.
-
-    A term with at least ``MIN_PHONE_QUERY_DIGITS`` digits also matches mobile numbers,
-    whatever their spacing, e.g. ``"549182"`` finds ``"+966 54 918 2736"``.
-    """
-    term = term.strip().casefold()
-    if not term:
-        return df
-    mask = df["Name"].str.casefold().str.contains(term, regex=False)
-    mask |= df["Number"].str.contains(term, regex=False)
-    mask |= df["Email"].str.casefold().str.contains(term, regex=False)
-    digits = digits_only(term)
-    if len(digits) >= MIN_PHONE_QUERY_DIGITS:
-        mask |= df["Phone"].map(digits_only).str.contains(digits, regex=False)
-    return df[mask]
 
 
 def contact_at(df: pd.DataFrame, index: int) -> dict[str, str]:

@@ -53,7 +53,7 @@ class LoadingThread(QThread):
         raise AssertionError("unreachable")  # pragma: no cover
 
     def run(self) -> None:
-        logger.info("Loading contacts from %s", ", ".join(map(str, self.locations)))
+        logger.info("Loading contacts from %s", ", ".join(p.name for p in self.locations))
         self.progress_updated.emit(10)
         try:
             result = self._load_with_retries()

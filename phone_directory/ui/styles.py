@@ -14,18 +14,6 @@ SPLASH_TITLE = f"color: {C.PRIMARY}; font-size: 24px; font-weight: bold; margin:
 
 SPLASH_MESSAGE = f"color: {C.PRIMARY}; font-size: 14px; padding: 10px;"
 
-TITLE_BANNER = f"""
-    QLabel {{
-        background-color: {C.PRIMARY};
-        color: white;
-        font-size: 25px;
-        font-weight: bold;
-        border-radius: 25px;
-        padding: 15px;
-        margin: 10px 20px;
-    }}
-"""
-
 FOOTER = f"""
     QLabel {{
         background-color: {C.SURFACE_LIGHT};
@@ -79,7 +67,7 @@ RESULTS_TREE = f"""
     QTreeWidget {{
         background-color: white;
         color: {C.TEXT_DARK};
-        font-size: 20px;
+        font-size: 18px;
         border-radius: 15px;
         border: 2px solid {C.SURFACE};
         padding: 5px;
@@ -102,4 +90,40 @@ RESULTS_TREE = f"""
     QTreeWidget QScrollBar::sub-line:vertical {{ background: none; height: 0px; }}
     QTreeWidget QScrollBar::add-page:vertical,
     QTreeWidget QScrollBar::sub-page:vertical {{ background: transparent; }}
+"""
+
+HEADING = f"color: {C.TEXT_DARK}; font-size: 18px; font-weight: bold;"
+DIALOG_TEXT = f"color: {C.TEXT_DARK}; font-size: 14px;"
+DIALOG_KEY = f"color: {C.TEXT_DARK}; font-size: 14px; font-weight: bold;"
+DIALOG_LIST = f"""
+    QListWidget {{
+        background-color: white; color: {C.TEXT_DARK}; font-size: 14px;
+        border: 1px solid {C.SURFACE}; border-radius: 6px; padding: 4px;
+    }}
+"""
+
+_DIALOG_BUTTON = """
+    QPushButton {{
+        background-color: {bg}; color: {fg}; font-size: 14px;
+        border: 2px solid {bg}; border-radius: 6px; padding: 6px 16px;
+    }}
+    QPushButton:hover {{ background-color: {hover}; }}
+    QPushButton:focus {{ border: 2px solid {focus}; }}
+"""
+PRIMARY_BUTTON = _DIALOG_BUTTON.format(
+    bg=C.PRIMARY, fg="white", hover=C.PRIMARY_HOVER, focus=C.TEXT_DARK
+)
+SECONDARY_BUTTON = _DIALOG_BUTTON.format(
+    bg=C.SURFACE, fg=C.TEXT_DARK, hover=C.SURFACE_BUTTON, focus=C.TEXT_DARK
+)
+
+MENU = f"""
+    QMenu {{
+        background-color: white; color: {C.TEXT_DARK}; font-size: 15px;
+        border: 1px solid {C.SURFACE_BUTTON}; padding: 4px;
+    }}
+    QMenu::item {{ padding: 6px 24px 6px 12px; }}
+    QMenu::item:selected {{ background-color: {C.PRIMARY}; color: white; }}
+    QMenu::item:disabled {{ color: {C.PLACEHOLDER}; background-color: white; }}
+    QMenu::separator {{ height: 1px; background: {C.SURFACE}; margin: 4px 8px; }}
 """

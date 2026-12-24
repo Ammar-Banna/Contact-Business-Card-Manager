@@ -321,9 +321,14 @@ class BusinessCardDialog(QDialog):
             return
         try:
             render_to_printer(self.card, printer, size_type)
-        except Exception as exc:
+        except Exception:
             logger.exception("Printing failed")
-            QMessageBox.critical(self, "Printing Error", f"Could not print the card:\n{exc}")
+            QMessageBox.critical(
+                self,
+                "Printing Error",
+                "Could not print the card. Check that the printer is on and connected, "
+                "then try again.",
+            )
 
     def share_card(self) -> None:
         """Save the card as a PNG in a private temp folder and open it with the default app."""
@@ -352,9 +357,14 @@ class BusinessCardDialog(QDialog):
             return
         try:
             self.write_pdf(path, size_type)
-        except Exception as exc:
+        except Exception:
             logger.exception("PDF export failed")
-            QMessageBox.critical(self, "Error", f"Could not export the PDF:\n{exc}")
+            QMessageBox.critical(
+                self,
+                "Error",
+                "Could not save the PDF. Close it if it is open in another program, or choose "
+                "another folder.",
+            )
 
     def write_pdf(self, path: str, size_type: str) -> None:
         """Write the card to *path* as a PDF ("Card" = 9x5 cm page, "A4" = A4 page)."""

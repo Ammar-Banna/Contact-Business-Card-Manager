@@ -137,6 +137,11 @@ def main() -> int:
             QMessageBox.information(None, __app_name__, f"{__app_name__} is already running.")
             return 0
 
+    try:
+        config.create_sample_data()
+    except OSError:
+        logger.exception("Could not create the data folder")
+
     # Imported here so the window module is only loaded after QApplication exists.
     from phone_directory.ui.main_window import PhoneDirectoryApp
 

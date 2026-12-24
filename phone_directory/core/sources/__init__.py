@@ -15,6 +15,7 @@ from pathlib import Path
 import pandas as pd
 
 from phone_directory.core.directory import DirectoryError, merge_contacts, normalize
+from phone_directory.core.search import SearchIndex
 from phone_directory.core.sources import csvfile, excel, jsonfile, vcard
 from phone_directory.core.sources.base import check_size
 
@@ -47,6 +48,8 @@ class LoadResult:
     df: pd.DataFrame
     sources: list[SourceInfo] = field(default_factory=list)
 
+    index: SearchIndex | None = None
+
     @property
     def failed(self) -> list[SourceInfo]:
         return [s for s in self.sources if s.error]
@@ -74,9 +77,19 @@ def read_source(path: str | Path) -> pd.DataFrame:
         raise
     except Exception as exc:  # parsers raise many different exception types
         logger.debug("Reader failure for %s", path.name, exc_info=True)
-        raise DirectoryError(f"Could not read {path.name}: {exc}") from exc
+        # The parser's own message is technical and may quote file contents: log only its type.
+        logger.warning("Reader failure (%s) in a %s file", type(exc).__name__, path.suffix)
+        raise DirectoryError(
+            f"Could not read {path.name}. The file may be damaged, or it is not really a "
+            f"{path.suffix} file. Open it in its own program and save it again."
+        ) from exc
     df["Source"] = path.name
     return df
+
+
+def skipped_lines(path: Path) -> list[int]:
+    """Line numbers the reader had to skip (only delimited text can have broken lines)."""
+    return csvfile.skipped_lines(path) if path.suffix.lower() in (".csv", ".tsv") else []
 
 
 def discover(locations: Iterable[str | Path]) -> tuple[list[Path], list[SourceInfo]]:
@@ -125,4 +138,5 @@ def load_all(locations: Iterable[str | Path]) -> LoadResult:
         raise DirectoryError(f"No contact files found in: {where}")
     if sources and all(s.error for s in sources):
         raise DirectoryError(sources[0].error or "Could not load any contact file.")
-    return LoadResult(merge_contacts(frames), sources)
+    df = merge_contacts(frames)
+    return LoadResult(df, sources, SearchIndex(df))

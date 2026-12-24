@@ -31,7 +31,8 @@ copied or shared.
   <tr>
     <td align="center" width="34%"><img src="docs/screenshots/main-window.png" alt="Main window" width="260"><br><sub><b>Main window</b>, docked to the side of the screen</sub><br><br><img src="docs/screenshots/empty-state.png" alt="No results" width="260"><br><sub><b>Friendly empty state</b></sub></td>
     <td align="center"><img src="docs/screenshots/business-card.png" alt="Business card" width="480"><br><sub><b>Business card</b></sub><br><br>
-    <img src="docs/screenshots/card-actions.png" alt="Card actions" width="480"><br><sub><b>Print · Share · Export · Copy</b> menus</sub></td>
+    <img src="docs/screenshots/card-actions.png" alt="Card actions" width="480"><br><sub><b>Print · Share · Export · Copy</b> menus</sub><br><br>
+    <img src="docs/screenshots/import-preview.png" alt="Import preview" width="400"><br><sub><b>Import preview</b></sub></td>
   </tr>
 </table>
 
@@ -39,13 +40,14 @@ copied or shared.
 
 | | Feature | Details |
 |---|---|---|
-| 🔎 | **Instant search** | Filter by name, extension or e-mail as you type, in Arabic or English |
+| 🔎 | **Forgiving search** | By name, extension, e-mail or phone. Ignores Arabic spelling variants (أحمد = احمد), accents and word order, and suggests similar names after a typo |
 | 📇 | **Digital business card** | Name, e-mail, mobile, extension and department, with your own logo |
 | 💬 | **One-click contact** | Click the e-mail to write a message, or the mobile number to open a WhatsApp chat |
 | 🖨️ | **Print** | On 9 × 5 cm card stock or on A4 paper, through the system print dialog |
 | 📄 | **Export** | PDF (card or A4 size) or high-resolution PNG |
 | 📋 | **Copy & share** | Copy the e-mail, the number or the whole card as an image |
-| 📥 | **Many sources** | Excel, CSV, vCard (.vcf) and JSON, merged and de-duplicated; import with the **+** button or by dropping files on the window |
+| 📥 | **Many sources** | Excel, CSV, vCard (.vcf) and JSON, merged and de-duplicated; import with the **+** button or by dropping files on the window, with a preview, a list of problem rows and undo |
+| 💾 | **One-step export** | Save the whole merged directory to Excel or CSV as a backup |
 | 🔄 | **Live reload** | Edit a source file and the list updates within a second (or press <kbd>F5</kbd>) |
 | 🛡️ | **Safe with hostile files** | Oversized, zip-bomb and XML-bomb files are rejected; contact text can never inject markup or e-mail headers |
 | ♿ | **Accessible** | Keyboard focus outlines, screen-reader names, WCAG AA contrast, `PHONE_DIRECTORY_REDUCE_MOTION` |
@@ -77,7 +79,11 @@ python main.py
 | <kbd>Enter</kbd> (in search) | Open the first result |
 | <kbd>Enter</kbd> (in list) | Open the selected contact |
 | <kbd>Esc</kbd> | Clear the search / close the card |
+| <kbd>↓</kbd> (in search) | Move to the list |
+| <kbd>Ctrl</kbd> + <kbd>O</kbd> | Import contacts |
+| <kbd>Ctrl</kbd> + <kbd>E</kbd> | Export all contacts |
 | <kbd>F5</kbd> | Reload all sources |
+| <kbd>F1</kbd> | Show the shortcuts |
 
 ## 📊 Managing contacts
 
@@ -95,8 +101,11 @@ Column names are matched flexibly (English or Arabic, `First name` + `Last name`
 `E-mail`...). Only `Name` is required. If the same person appears in several files the first
 source wins and blanks are filled from the others. Details: [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md).
 
-**Import** a file with the **+** button or by dragging it onto the window; it is validated and
-copied into `data/` without ever overwriting an existing file.
+**Import** a file with the **+** button or by dragging it onto the window. A preview shows how many
+contacts are new and which rows need attention; nothing is copied until you confirm, existing files
+are never overwritten, and *Undo last import* in the **⋯** menu takes it back.
+
+**Back up** everything with **⋯ → Export all contacts**.
 
 > The bundled workbook contains **sample data** for demonstration.
 
@@ -110,7 +119,7 @@ copied into `data/` without ever overwriting an existing file.
 | Verbose logging | `PHONE_DIRECTORY_DEBUG=1` (never logs names, numbers or e-mails) | off |
 | Allow several windows | `PHONE_DIRECTORY_ALLOW_MULTIPLE=1` | one per user |
 | Reduce animations | `PHONE_DIRECTORY_REDUCE_MOTION=1` | off |
-| Logo (splash, header, card) | replace `assets/branding/logo.png` or set `PHONE_DIRECTORY_LOGO` | neutral phone-book logo |
+| Logo (splash, card) | replace `assets/branding/logo.png` or set `PHONE_DIRECTORY_LOGO` | neutral phone-book logo |
 | Landline prefix, colours, window width | `phone_directory/config.py` | `Ext. 1234` |
 
 The log file is `%LOCALAPPDATA%\phone-directory\logs` on Windows,
@@ -126,14 +135,19 @@ Contact-Business-Card-Manager/
 │   ├── app.py                  # Application setup, logging, crash handling, single instance
 │   ├── config.py               # Paths, colours, environment settings
 │   ├── core/                   # No Qt in here
-│   │   ├── directory.py        # Clean, merge, de-duplicate and search contacts
-│   │   ├── importer.py         # Validate and copy imported files
+│   │   ├── directory.py        # Clean, merge and de-duplicate contacts
+│   │   ├── search.py           # Forgiving search
+│   │   ├── importer.py         # Preview, then copy all or nothing
+│   │   ├── exporter.py         # Excel/CSV export
+│   │   ├── files.py            # Crash-safe file writing
 │   │   ├── loader_thread.py    # Background loading with retries
 │   │   └── sources/            # Excel, CSV, vCard and JSON readers
 │   ├── ui/
 │   │   ├── main_window.py      # Search window
 │   │   ├── card_dialog.py      # Business card dialog
 │   │   ├── card_output.py      # Print, PDF and image rendering
+│   │   ├── transfer.py         # Import, undo and export in the background
+│   │   ├── dialogs.py          # Import preview, sources, shortcuts, about
 │   │   ├── widgets.py          # Shared widgets
 │   │   └── styles.py           # Style sheets
 │   └── utils/helpers.py
