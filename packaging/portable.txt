@@ -1,0 +1,4 @@
+﻿This file makes Phone Directory portable: contacts are kept in the "data" folder beside the program.
+Without it, contacts are kept in %LOCALAPPDATA%\phone-directory\data.
+
+هذا الملف يجعل البرنامج محمولًا: تُحفظ جهات الاتصال في مجلد data بجانب البرنامج.

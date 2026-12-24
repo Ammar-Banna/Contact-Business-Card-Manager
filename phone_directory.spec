@@ -1,6 +1,6 @@
 # PyInstaller build recipe.  Build with:  pyinstaller phone_directory.spec
-# The result is dist/Phone Directory/. The app creates an editable `data` folder next to
-# the executable on first start, from the bundled sample (see docs/BUILDING.md).
+# The result is dist/Phone Directory/. The app creates the user's contacts folder on first
+# start, from the bundled sample (see docs/BUILDING.md).
 
 a = Analysis(
     ["main.py"],

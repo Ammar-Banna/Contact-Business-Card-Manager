@@ -158,22 +158,89 @@ def test_failed_export_keeps_the_previous_file(tmp_path, monkeypatch):
 
 
 # ------------------------------------------------------------------- upgrades
-def test_sample_is_created_once_and_never_overwrites_user_data(tmp_path, monkeypatch):
-    root = tmp_path / "bundle"
-    (root / "sample").mkdir(parents=True)
-    write(root / "sample" / "Phone directory.csv", "Name\nSample\n")
-    data = tmp_path / "app" / "data"
-    monkeypatch.setattr(config, "RESOURCE_ROOT", root)
-    monkeypatch.setattr(config, "DATA_DIR", data)
-
-    config.create_sample_data()
-    assert not data.exists()  # running from source: nothing to do
-
+@pytest.fixture
+def packaged(tmp_path, monkeypatch):
+    """A packaged build in ``program`` with its sample, and an empty user folder."""
+    program = tmp_path / "program"
+    (program / "_internal" / "sample").mkdir(parents=True)
+    write(program / "_internal" / "sample" / "Phone directory.csv", "Name\nSample\n")
     monkeypatch.setattr(sys, "frozen", True, raising=False)
-    config.create_sample_data()
-    mine = write(data / "Phone directory.csv", "Name\nMine\n")
-    config.create_sample_data()  # a newer version starts
+    monkeypatch.setattr(sys, "executable", str(program / "Phone Directory.exe"))
+    monkeypatch.setattr(config, "RESOURCE_ROOT", program / "_internal")
+    user = tmp_path / "user"
+    user.mkdir()
+    monkeypatch.setattr(config, "state_dir", lambda: user)
+    monkeypatch.setattr(config, "DATA_DIR", config._data_dir())
+    return program
+
+
+def test_running_from_source_never_creates_data(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
+    config.prepare_data_folder()
+    assert not (tmp_path / "data").exists()
+
+
+def test_installed_copy_uses_the_user_folder_and_keeps_edits(packaged, tmp_path):
+    assert config.DATA_DIR == tmp_path / "user" / "data"
+    config.prepare_data_folder()
+    mine = write(config.DATA_DIR / "Phone directory.csv", "Name\nMine\n")
+    config.prepare_data_folder()  # a newer version starts
     assert "Mine" in mine.read_text()
+    assert not (packaged / "data").exists()
+
+
+def test_portable_copy_stays_in_its_own_folder(packaged):
+    write(packaged / "portable.txt", "")
+    assert config._data_dir() == packaged / "data"
+
+
+def test_contacts_beside_the_program_move_to_the_user_folder(packaged):
+    old = packaged / "data"
+    old.mkdir()
+    write(old / "mine.csv", "Name\nMine\n")
+    config.prepare_data_folder()
+    assert [p.name for p in config.DATA_DIR.iterdir()] == ["mine.csv"]  # and no sample
+    assert not old.exists()
+    assert (packaged / "data (moved to AppData)" / "mine.csv").exists()
+
+
+def test_move_works_when_the_program_folder_is_read_only(packaged, monkeypatch):
+    old = packaged / "data"
+    old.mkdir()
+    write(old / "mine.csv", "Name\nMine\n")
+    rename = type(old).rename
+
+    def deny(self, target):
+        if self == old:
+            raise PermissionError(errno.EACCES, "denied")
+        return rename(self, target)
+
+    monkeypatch.setattr(type(old), "rename", deny)
+    config.prepare_data_folder()
+    assert (config.DATA_DIR / "mine.csv").exists() and (old / "mine.csv").exists()
+
+
+def test_existing_user_contacts_win_over_ones_beside_the_program(packaged):
+    config.DATA_DIR.mkdir()
+    write(config.DATA_DIR / "current.csv", "Name\nNew\n")
+    (packaged / "data").mkdir()
+    write(packaged / "data" / "old.csv", "Name\nOld\n")
+    config.prepare_data_folder()
+    assert [p.name for p in config.DATA_DIR.iterdir()] == ["current.csv"]
+    assert (packaged / "data" / "old.csv").exists()
+
+
+def test_interrupted_move_starts_again(packaged):
+    old = packaged / "data"
+    old.mkdir()
+    write(old / "a.csv", "Name\nA\n")
+    write(old / "b.csv", "Name\nB\n")
+    partial = config.DATA_DIR.with_name("data.partial")
+    partial.mkdir()
+    write(partial / "a.csv", "Na")
+    config.prepare_data_folder()
+    assert (config.DATA_DIR / "a.csv").read_text() == "Name\nA\n"
+    assert (config.DATA_DIR / "b.csv").exists() and not partial.exists()
 
 
 def test_import_folder_is_always_one_that_is_read(tmp_path, monkeypatch):

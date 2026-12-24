@@ -118,6 +118,8 @@ ARABIC = {
     "Undo last import (none in this session)": "التراجع عن آخر استيراد (لا يوجد في هذه الجلسة)",
     "Export all contacts...": "تصدير كل جهات الاتصال...",
     "Contact sources...": "مصادر جهات الاتصال...",
+    "Open the contacts folder": "فتح مجلد جهات الاتصال",
+    "The contacts are in {folder}": "جهات الاتصال في {folder}",
     "Open the error log folder": "فتح مجلد سجل الأخطاء",
     "The error log is in {folder}": "سجل الأخطاء في {folder}",
     "Keyboard shortcuts": "اختصارات لوحة المفاتيح",
