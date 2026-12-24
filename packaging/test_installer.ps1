@@ -49,10 +49,13 @@ function Run-App($path, $shot = "", [switch]$Leave) {
 function Wait-Loaded($log) {
     foreach ($i in 1..60) {
         Start-Sleep 1
+        if (-not (Test-Path $log)) { continue }  # a missing folder is a terminating error
         $hit = Select-String -Path $log -Pattern "Loaded \d+ contacts.*" -ErrorAction SilentlyContinue | Select-Object -Last 1
         if ($hit) { return $hit.Matches[0].Value }
     }
-    Shot "failure"; Get-Content $log -ErrorAction SilentlyContinue
+    Shot "failure"
+    if (Test-Path $log) { Get-Content $log }
+    Get-Process "Phone Directory" -ErrorAction SilentlyContinue | Format-List Id, StartTime, MainWindowTitle | Out-Host
     throw "the program did not load any contacts"
 }
 # Clicks a button (by the start of its name) in a window of the uninstaller.

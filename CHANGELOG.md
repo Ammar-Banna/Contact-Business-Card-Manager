@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [1.2.0] - 2026-12-24
 
 ### Added
+- Windows installer (`Setup.exe`) with shortcuts and removal from Windows settings, beside a
+  portable zip. Removing the program asks before deleting contacts.
+- **⋯ → Open the contacts folder**.
 - Arabic interface, right-to-left, switchable from the **⋯** menu without a restart.
 - Import preview with new/known counts and the rows to check, all-or-nothing copying, and
   *Undo last import*.
@@ -32,6 +35,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Broken CSV lines were skipped without telling anyone.
 
 ### Changed
+- The installed version keeps contacts in the user's AppData; ones found beside the program are
+  moved there on first start.
 - Removed the large logo and title banner from the main window; the list starts higher.
 - Error messages no longer show technical details.
 - The app font is now **Tajawal** (SIL OFL, regular and bold), replacing a font with an unclear licence.
