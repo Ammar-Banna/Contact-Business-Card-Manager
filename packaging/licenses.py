@@ -18,13 +18,22 @@ ROOT = Path(__file__).parent.parent
 _LICENSE_FILE = re.compile(r"(licen[cs]es?|copying|notice)\b", re.IGNORECASE)
 
 
+def _top_level(path: str) -> str:
+    """``numpy`` for ``numpy.linalg``, ``numpy/linalg/x.so`` and ``numpy.py`` alike."""
+    return re.split(r"[./\\]", path)[0]
+
+
 def bundled_packages(modules: Iterable[str]) -> list[metadata.Distribution]:
     """The installed packages that *modules* (names or paths inside the build) belong to."""
-    owners = metadata.packages_distributions()
-    names = {re.split(r"[./\\]", module)[0] for module in modules}
+    names = {_top_level(module) for module in modules}
     # PyInstaller adds its own start-up program to every build.
-    found = {"pyinstaller"} | {owner for name in names for owner in owners.get(name, [])}
-    return [metadata.distribution(name) for name in sorted(found, key=str.casefold)]
+    found = {"pyinstaller": metadata.distribution("pyinstaller")}
+    # Not metadata.packages_distributions(): Python 3.10 misses packages such as PyQt6-Qt6.
+    for package in metadata.distributions():
+        folders = {f.parts[0] for f in package.files or []}
+        if names & {_top_level(f) for f in folders if not f.endswith(".dist-info")}:
+            found.setdefault(package.metadata["Name"], package)
+    return [found[name] for name in sorted(found, key=str.casefold)]
 
 
 def _license_files(package: metadata.Distribution) -> list[Path]:
