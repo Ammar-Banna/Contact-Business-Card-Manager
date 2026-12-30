@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **⋯ → Country code for WhatsApp**, asked once when a number is written without it (`05...`).
 - Search also looks at the department, and finds a phone number with or without its country code.
 - The import preview lists columns that are not used and counts repeated rows separately.
+- Licence notice in the Windows downloads and under **⋯ → About**: they contain PyQt6 and are
+  distributed under the GNU GPL v3. The source code stays under the MIT License.
 - Many more column names, in Arabic (with any spelling) and from Outlook.
 
 ### Fixed

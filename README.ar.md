@@ -111,6 +111,6 @@ python main.py
 
 ## 📄 الترخيص
 
-المشروع مرخّص بموجب [رخصة MIT](LICENSE). خط [Tajawal](https://fonts.google.com/specimen/Tajawal) المضمَّن مرخّص بموجب SIL Open Font License ‏([assets/fonts/OFL.txt](assets/fonts/OFL.txt)).
+الكود المصدري مرخّص بموجب [رخصة MIT](LICENSE). أما ملفات ويندوز الجاهزة فتحتوي على مكتبة PyQt6، ولذلك تُوزَّع كاملةً بموجب [رخصة GNU GPL v3](https://www.gnu.org/licenses/gpl-3.0.html)، والإشعار ونصوص الرخص كلها بجانب البرنامج. خط [Tajawal](https://fonts.google.com/specimen/Tajawal) المضمَّن مرخّص بموجب SIL Open Font License ‏([assets/fonts/OFL.txt](assets/fonts/OFL.txt)).
 
 </div>

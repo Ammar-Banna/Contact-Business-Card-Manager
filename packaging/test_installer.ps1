@@ -44,6 +44,10 @@ function Install($setup, $lang = "en") {
     if ($p.ExitCode) { Get-Content dist\setup.log -Tail 30 }
     Check ($p.ExitCode -eq 0) "setup finished"
 }
+function Check-Licenses($folder) {
+    Check ((Get-Content "$folder\LICENSE.txt" -Raw) -match "GNU General") "the GPL notice is beside the program"
+    Check ((Get-Content "$folder\licenses\PyQt6.txt" -Raw) -match "TERMS AND CONDITIONS") "with the full GPL text"
+}
 # Starts the program and returns the "Loaded N contacts" line it logs.
 function Run-App($path, $shot = "", [switch]$Leave) {
     $log = "$User\logs\phone-directory.log"
@@ -207,6 +211,7 @@ Step "9. Portable zip" {
     Expand-Archive $Zip $dir
     $portable = "$dir\Phone Directory"
     Check (-not (Test-Path "$portable\data")) "zip holds no data folder"
+    Check-Licenses $portable
     Check ((Run-App "$portable\Phone Directory.exe") -like "Loaded 201 contacts*") "program runs from the zip"
     Check ((Test-Path "$portable\data") -and -not (Test-Path $Data)) "contacts are beside the program"
     "Name`nMine" | Set-Content "$portable\data\Phone directory.csv" -Encoding utf8

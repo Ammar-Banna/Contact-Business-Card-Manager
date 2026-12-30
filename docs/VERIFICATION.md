@@ -10,7 +10,7 @@ ruff check . && ruff format --check .
 QT_QPA_PLATFORM=offscreen pytest
 ```
 
-408 tests: data layer, every source format, UI, security (written to fail before the fixes),
+412 tests: data layer, every source format, UI, security (written to fail before the fixes),
 reliability and accessibility (WCAG contrast guards, accessible names).
 `tests/test_audit.py` holds one test for each fault found in the line-by-line review for 1.2.1.
 CI runs them on Linux (3 Python versions), Windows and macOS, plus `pip-audit`.

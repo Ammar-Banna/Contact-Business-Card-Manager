@@ -26,6 +26,13 @@ This creates in `dist/release/`:
 The folder is created on first start from the bundled sample. **Never ship a `data` folder**, and
 never list one in `installer.iss`: an update would replace the user's contacts.
 
+## Licences
+
+The source code is MIT, but a build contains PyQt6 (GPL v3), so the build as a whole is distributed
+under the GPL v3. `packaging/licenses.py` puts the notice (`LICENSE.txt`) and the licence text of
+every bundled package beside the program, and stops the build if one is missing. Keep the tag of
+every published version: the notice points to it for the source code.
+
 ## Publishing a release
 
 1. Set `__version__` in `phone_directory/__init__.py` and update `CHANGELOG.md`.

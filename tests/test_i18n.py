@@ -197,19 +197,24 @@ def test_card_and_dialogs_are_arabic(qapp, tmp_path):
 
     from phone_directory.core.importer import inspect_files
     from phone_directory.ui.card_dialog import BusinessCardDialog
-    from phone_directory.ui.dialogs import ImportDialog, about_dialog, shortcuts_dialog
+    from phone_directory.ui.dialogs import (
+        SOURCE_CODE_URL,
+        ImportDialog,
+        about_dialog,
+        shortcuts_dialog,
+    )
 
     i18n.set_language("ar")
     path = tmp_path / "p.csv"
     path.write_text("Name,Email\nAli,bad\nSara,\n", encoding="utf-8")
     card = BusinessCardDialog({"Name": "علي", "Number": "12", "Phone": "+966 5"})
     assert card.card.layoutDirection() == Qt.LayoutDirection.LeftToRight  # +966 stays in order
-    keys = {"Ctrl", "Enter", "home", "x", "csv"}
+    names = {"Ctrl", "Enter", "home", "x", "csv", "PyQt", "GNU", "GPL"}
     for widget in (
         card,
         ImportDialog(inspect_files([path], None)),
         shortcuts_dialog(None),
         about_dialog("x", None),
     ):
-        text = "\n".join(visible_texts(widget))
-        assert set(ENGLISH_WORD.findall(text)) <= ALLOWED | keys
+        text = "\n".join(visible_texts(widget)).replace(SOURCE_CODE_URL, "")
+        assert set(ENGLISH_WORD.findall(text)) <= ALLOWED | names

@@ -15,6 +15,9 @@ $app = "dist\Phone Directory"
 # A data folder in a release would overwrite the user's contacts.
 if (Test-Path "$app\data") { throw "$app must not contain a data folder" }
 
+# The packaged program contains PyQt6 and is distributed under the GPL.
+if (-not (Test-Path "$app\LICENSE.txt")) { throw "The licence notice is missing" }
+
 New-Item -ItemType Directory -Force dist\release | Out-Null
 & $iscc /Qp "/DAppVersion=$Version" packaging\installer.iss
 if ($LASTEXITCODE) { throw "Inno Setup failed" }

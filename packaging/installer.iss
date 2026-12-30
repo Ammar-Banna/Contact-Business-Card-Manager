@@ -58,6 +58,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; Program files of the previous version only. Never add {app}\data here: a version that was
 ; unpacked in this folder may have kept contacts in it, and the app moves them on first start.
 Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\licenses"
 Type: files; Name: "{app}\portable.txt"
 
 [Files]
