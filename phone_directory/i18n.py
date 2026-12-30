@@ -161,6 +161,12 @@ ARABIC = {
     "Contact sources": "مصادر جهات الاتصال",
     "Version": "الإصدار",
     "Error log": "سجل الأخطاء",
+    "License": "الرخصة",
+    "Free software without any warranty. The packaged program contains PyQt6 and is under "
+    "the GNU GPL version 3; the licences are in the program folder. Source code: {url}": (
+        "برنامج حر بلا أي ضمان. يحتوي البرنامج المجمّع على PyQt6 ويخضع لرخصة GNU GPL الإصدار 3، "
+        "ونصوص الرخص في مجلد البرنامج. الكود المصدري: {url}"
+    ),
     # import and export
     "Contact files": "ملفات جهات الاتصال",
     "Excel workbook": "مصنف Excel",

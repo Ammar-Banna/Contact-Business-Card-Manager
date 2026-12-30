@@ -32,6 +32,7 @@ from phone_directory.ui import styles
 
 logger = logging.getLogger(__name__)
 
+SOURCE_CODE_URL = "https://github.com/Ammar-Banna/Contact-Business-Card-Manager"
 MAX_ISSUES_SHOWN = 200
 WIDTH = 420
 MARGIN = 20
@@ -189,7 +190,16 @@ def sources_dialog(sources: Sequence[SourceInfo], parent: QWidget | None) -> Inf
 
 
 def about_dialog(log_folder: str, parent: QWidget | None) -> InfoDialog:
-    rows = ((tr("Version"), __version__), (tr("Error log"), ltr(log_folder)))
+    licence = tr(
+        "Free software without any warranty. The packaged program contains PyQt6 and is under "
+        "the GNU GPL version 3; the licences are in the program folder. Source code: {url}",
+        url=SOURCE_CODE_URL,
+    )
+    rows = (
+        (tr("Version"), __version__),
+        (tr("License"), licence),
+        (tr("Error log"), ltr(log_folder)),
+    )
     return InfoDialog(tr("About {app}", app=tr("Phone Directory")), rows, parent)
 
 

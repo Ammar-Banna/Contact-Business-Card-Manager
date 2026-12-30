@@ -194,5 +194,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [docs/VERIFI
 
 ## 📄 License
 
-Released under the [MIT License](LICENSE). The bundled [Tajawal](https://fonts.google.com/specimen/Tajawal)
+The source code is released under the [MIT License](LICENSE). The Windows downloads also contain
+[PyQt6](https://www.riverbankcomputing.com/software/pyqt/), so they are distributed as a whole under
+the [GNU GPL v3](https://www.gnu.org/licenses/gpl-3.0.html); the notice and all licence texts are
+beside the program. The bundled [Tajawal](https://fonts.google.com/specimen/Tajawal)
 font is licensed under the SIL Open Font License ([assets/fonts/OFL.txt](assets/fonts/OFL.txt)).
