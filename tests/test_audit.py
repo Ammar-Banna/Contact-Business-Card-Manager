@@ -30,6 +30,7 @@ from phone_directory.core.text import clean_value, whatsapp_number  # noqa: E402
 from phone_directory.ui import card_dialog, dialogs, main_window  # noqa: E402
 from phone_directory.ui.card_dialog import BusinessCardDialog  # noqa: E402
 from phone_directory.ui.main_window import PhoneDirectoryApp  # noqa: E402
+from phone_directory.ui.workers import LoadingThread  # noqa: E402
 from tests.test_ui import wait_until  # noqa: E402
 
 
@@ -322,18 +323,27 @@ def data(tmp_path, monkeypatch):
     return folder
 
 
-def open_window():
-    window = PhoneDirectoryApp()
-    wait_until(lambda: window.df is not None)
-    return window
+@pytest.fixture
+def open_window(qapp, data, monkeypatch):
+    """Open the main window, and close it even if the test fails: a running thread that is
+    destroyed would end the whole test run."""
+    monkeypatch.setattr(LoadingThread, "RETRY_DELAY_SECONDS", 0.01)
+    windows = []
+
+    def open_it():
+        windows.append(PhoneDirectoryApp())
+        wait_until(lambda: windows[-1].df is not None)
+        return windows[-1]
+
+    yield open_it
+    for window in windows:
+        window.close()
 
 
-def reload(window):
+def reload_until(window, condition):
+    """Reload, and wait for the outcome. The file watcher may start a load at the same time."""
     window.load_directory()
-    wait_until(window.loading_thread.isFinished)
-    from PyQt6.QtTest import QTest
-
-    QTest.qWait(20)
+    wait_until(condition)
 
 
 def names(window):
@@ -341,52 +351,47 @@ def names(window):
     return [tree.topLevelItem(i).text(0) for i in range(tree.topLevelItemCount())]
 
 
-def test_empty_folder_offers_to_import(qapp, data):
+def test_empty_folder_offers_to_import(open_window, data):
     window = open_window()
     assert window.contact_list.empty_title.text() == "No contacts yet"
     window.show()
     assert window.title_bar.menu_button.isVisible()
-    window.close()
 
 
-def test_deleted_contacts_disappear(qapp, data):
+def test_deleted_contacts_disappear(open_window, data):
     file = write(data / "a.csv", "Name\nAli\n")
     window = open_window()
     assert names(window) == ["Ali"]
     file.unlink()
-    reload(window)
-    assert names(window) == [] and window.df.empty
-    window.close()
+    reload_until(window, lambda: names(window) == [])
+    assert window.df.empty
 
 
-def test_reload_error_stays_until_it_is_solved(qapp, data):
+def test_reload_error_stays_until_it_is_solved(open_window, data):
     file = write(data / "a.csv", "Name\nAli\nSara\n")
     window = open_window()
     write(file, "Nothing\n1\n")
-    reload(window)
+    reload_until(window, lambda: window._reload_error)
     window.search_entry.setText("ali")
     assert names(window) == ["Ali"]  # the last good data
     assert window.status_label.text().startswith("Reload failed")
     assert window.sources[0].error  # for the list of sources
     write(file, "Name\nOmar\n")
     window.search_entry.clear()
-    reload(window)
-    assert names(window) == ["Omar"] and "failed" not in window._status_text()
-    window.close()
+    reload_until(window, lambda: names(window) == ["Omar"])
+    assert "failed" not in window._status_text()
 
 
-def test_reload_keeps_the_selection(qapp, data):
+def test_reload_keeps_the_selection(open_window, data):
     write(data / "a.csv", "Name\nBob\nCarl\n")
     window = open_window()
     window.contact_list.select(1)
     write(data / "b.csv", "Name\nAdam\n")
-    reload(window)
-    assert names(window) == ["Adam", "Bob", "Carl"]
+    reload_until(window, lambda: names(window) == ["Adam", "Bob", "Carl"])
     assert window.contact_list.tree.currentItem().text(0) == "Carl"
-    window.close()
 
 
-def test_enter_opens_what_was_typed_in_a_large_directory(qapp, data, monkeypatch):
+def test_enter_opens_what_was_typed_in_a_large_directory(open_window, data, monkeypatch):
     write(data / "a.csv", "Name\nAli\nZed\n")
     window = open_window()
     monkeypatch.setattr(main_window, "LARGE_DIRECTORY", 1)
@@ -395,10 +400,9 @@ def test_enter_opens_what_was_typed_in_a_large_directory(qapp, data, monkeypatch
     window.search_entry.setText("zed")
     window.search_entry.returnPressed.emit()  # before the pause in typing
     assert opened == ["Zed"]
-    window.close()
 
 
-def test_impatient_clicks_do_not_shrink_the_window(qapp, data):
+def test_impatient_clicks_do_not_shrink_the_window(open_window, data):
     from PyQt6.QtTest import QTest
 
     window = open_window()
@@ -412,7 +416,6 @@ def test_impatient_clicks_do_not_shrink_the_window(qapp, data):
     window.toggle_minimized()
     wait_until(lambda: not window.is_minimized)
     assert window.geometry() == full
-    window.close()
 
 
 def test_blank_sources_setting_means_the_default(monkeypatch):
@@ -443,7 +446,7 @@ def test_closing_during_a_long_load_does_not_crash(tmp_path):
     assert done.returncode == 0
 
 
-def test_closing_while_a_file_is_checked_opens_no_dialog(qapp, data, tmp_path, monkeypatch):
+def test_closing_while_a_file_is_checked_opens_no_dialog(open_window, data, tmp_path, monkeypatch):
     from PyQt6.QtTest import QTest
 
     window = open_window()
@@ -489,22 +492,20 @@ def installed(tmp_path, monkeypatch, data):
     return data
 
 
-def test_an_import_replaces_the_sample(qapp, installed, tmp_path, monkeypatch):
+def test_an_import_replaces_the_sample(open_window, installed, tmp_path, monkeypatch):
     window = open_window()
     monkeypatch.setattr(dialogs.ImportDialog, "exec", lambda _d: QDialog.DialogCode.Accepted)
     window.transfer.import_paths([str(write(tmp_path / "mine.csv", "Name\nAli\n"))])
     wait_until(lambda: names(window) == ["Ali"])
     assert not (installed / "sample.csv").exists()
-    window.close()
 
 
-def test_the_sample_can_be_removed_from_the_menu(qapp, installed):
+def test_the_sample_can_be_removed_from_the_menu(open_window, installed):
     window = open_window()
     remove = "Remove the sample contacts"
     next(a for a in window._build_menu().actions() if a.text() == remove).trigger()
     wait_until(lambda: names(window) == [])
     assert remove not in [a.text() for a in window._build_menu().actions()]
-    window.close()
 
 
 def test_an_edited_sample_belongs_to_the_user(installed):

@@ -54,9 +54,10 @@ class ContactTransfer(QObject):
 
     def wait(self) -> None:
         """Let a running copy or export finish (used when the window closes)."""
-        if self.thread_ is not None:
-            self.thread_.succeeded.disconnect()  # no import dialog for a closed window
-            self.thread_.wait()
+        thread, self.thread_ = self.thread_, None
+        if thread is not None:
+            thread.succeeded.disconnect()  # no import dialog for a closed window
+            thread.wait()
 
     def _start(self, task: Callable[[], Any], done: Callable[[Any], None], failure: str) -> None:
         thread = TaskThread(task, self)
