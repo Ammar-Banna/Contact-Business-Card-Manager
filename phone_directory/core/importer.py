@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import re
 import shutil
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -12,14 +11,15 @@ from pathlib import Path
 import pandas as pd
 
 from phone_directory.core.directory import DirectoryError, merge_contacts
-from phone_directory.core.files import atomic_write, os_reason, remove_leftovers
-from phone_directory.core.sources import is_supported, read_source, skipped_lines
+from phone_directory.core.files import atomic_write, os_reason, remove_leftovers, safe_name
+from phone_directory.core.sources import is_supported, read_table
+from phone_directory.core.sources.base import RawTable
+from phone_directory.core.text import is_valid_email
 from phone_directory.i18n import tr
-from phone_directory.utils.helpers import is_valid_email
 
 logger = logging.getLogger(__name__)
 
-_UNSAFE_CHARS = re.compile(r"[^\w.\- ()\u0600-\u06ff]")
+MAX_COLUMNS_NAMED = 5
 
 
 @dataclass
@@ -35,7 +35,13 @@ class FilePreview:
 @dataclass
 class ImportPreview:
     files: list[FilePreview]
-    new: int = 0  # contacts that are not in the directory yet
+    new: int = 0  # people who are not in the directory yet
+    known: int = 0  # people who already are
+
+    @property
+    def repeated(self) -> int:
+        """Rows that repeat another row of the files."""
+        return self.count - self.new - self.known
 
     @property
     def valid(self) -> list[FilePreview]:
@@ -71,12 +77,6 @@ class ImportedFile:
             return False
 
 
-def safe_name(name: str) -> str:
-    """A file name that cannot escape the data folder or hide as a lock/hidden file."""
-    cleaned = _UNSAFE_CHARS.sub("_", Path(name).name).strip(" .")
-    return cleaned.lstrip("~") or "contacts"
-
-
 def unique_path(folder: Path, name: str) -> Path:
     """``folder/name``, or ``folder/name (2).ext`` etc. so nothing is ever overwritten."""
     target = folder / name
@@ -106,37 +106,46 @@ def _row_issues(df: pd.DataFrame) -> list[str]:
     return issues
 
 
+def _table_issues(table: RawTable) -> list[str]:
+    """Parts of a file that will not be imported."""
+    issues = [
+        tr("Line {line}: skipped, it has more columns than the header", line=line)
+        for line in table.skipped_lines
+    ]
+    if table.unused_columns:
+        shown = table.unused_columns[:MAX_COLUMNS_NAMED]
+        if len(table.unused_columns) > len(shown):
+            shown.append("...")
+        issues.append(tr("Columns that are not used: {columns}", columns=", ".join(shown)))
+    return issues
+
+
+def _inspect(path: Path) -> tuple[FilePreview, pd.DataFrame | None]:
+    preview = FilePreview(path)
+    try:
+        if not is_supported(path):
+            raise DirectoryError(tr("Unsupported file type: {type}", type=path.suffix or path.name))
+        table = read_table(path)
+        if table.contacts.empty:
+            raise DirectoryError(tr("{file} contains no contacts.", file=path.name))
+    except DirectoryError as exc:
+        logger.warning("Import of a %s file rejected", path.suffix or "nameless")
+        preview.error = str(exc)
+        return preview, None
+    preview.count = len(table.contacts)
+    preview.issues = _table_issues(table) + _row_issues(table.contacts)
+    return preview, table.contacts
+
+
 def inspect_files(paths: Iterable[str | Path], existing: pd.DataFrame | None) -> ImportPreview:
     """Read *paths* and describe what importing them would do, without copying anything."""
-    files, frames = [], []
-    for path in map(Path, paths):
-        preview = FilePreview(path)
-        files.append(preview)
-        try:
-            if not is_supported(path):
-                raise DirectoryError(
-                    tr("Unsupported file type: {type}", type=path.suffix or path.name)
-                )
-            df = read_source(path)
-            if len(df) == 0:
-                raise DirectoryError(tr("{file} contains no contacts.", file=path.name))
-            preview.count = len(df)
-            preview.issues = [
-                tr("Line {line}: skipped, it has more columns than the header", line=line)
-                for line in skipped_lines(path)
-            ] + _row_issues(df)
-            frames.append(df)
-        except DirectoryError as exc:
-            preview.error = str(exc)
-        except OSError as exc:
-            preview.error = tr(
-                "Could not open {file}: {reason}", file=path.name, reason=os_reason(exc)
-            )
-        if preview.error:
-            logger.warning("Import of a %s file rejected", path.suffix or "nameless")
-    known = [existing] if existing is not None and len(existing) else []
-    new = len(merge_contacts(known + frames)) - sum(map(len, known)) if frames else 0
-    return ImportPreview(files, new)
+    inspected = [_inspect(path) for path in map(Path, paths)]
+    frames = [frame for _, frame in inspected if frame is not None]
+    current = [existing] if existing is not None and len(existing) else []
+
+    people = len(merge_contacts(frames))
+    new = min(people, len(merge_contacts(current + frames)) - sum(map(len, current)))
+    return ImportPreview([preview for preview, _ in inspected], new, people - new)
 
 
 def import_files(paths: Iterable[Path], dest_dir: Path) -> list[ImportedFile]:

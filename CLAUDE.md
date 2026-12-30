@@ -15,4 +15,5 @@ PyQt6 desktop phone directory. Read-only viewer: contact files are the source of
 - List columns clip silently: re-check widths after any font change.
 - On Windows an open file cannot be replaced: read files whole and close them at once.
 - `packaging/test_installer.ps1` tests the real installer in CI; extend it with `installer.iss`.
+- Results of threads and timers can arrive after the window closed: check `_closed` first.
 - Release builds must not contain a `data` folder; it would overwrite the user's contacts.

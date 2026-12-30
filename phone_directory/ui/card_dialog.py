@@ -39,8 +39,10 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from phone_directory import config
+from phone_directory import config, settings
 from phone_directory.config import Colors as C
+from phone_directory.core.files import safe_title
+from phone_directory.core.text import digits_only, is_valid_email, whatsapp_number
 from phone_directory.i18n import tr
 from phone_directory.ui.card_output import (
     IMAGE_SCALE,
@@ -50,14 +52,15 @@ from phone_directory.ui.card_output import (
     render_to_printer,
     write_card_pdf,
 )
+from phone_directory.ui.dialogs import ask_country_code
 from phone_directory.ui.widgets import (
     ClickableLabel,
     ImageWidget,
     P,
     SlideMenu,
     fit_text,
+    plain_tooltip,
 )
-from phone_directory.utils.helpers import digits_only, is_valid_email
 
 logger = logging.getLogger(__name__)
 
@@ -201,7 +204,8 @@ class BusinessCardDialog(QDialog):
             fit_text(label, text or tr("N/A"), text_right_edge - label.x(), P + P // 2, P - 2)
             label.setMinimumHeight(icon.height())
             if text and action:
-                label.setToolTip(tooltip)
+                shortened = label.text() != text
+                label.setToolTip(plain_tooltip(f"{text}\n{tooltip}") if shortened else tooltip)
                 label.setCursor(Qt.CursorShape.PointingHandCursor)
                 label.clicked.connect(action)
             y += icon.height() + P
@@ -305,8 +309,12 @@ class BusinessCardDialog(QDialog):
 
     def open_whatsapp(self) -> None:
         """Open a chat with the mobile number in the WhatsApp app, or on the web."""
-        number = digits_only(self.mobile)
-        if not number:
+        if not digits_only(self.mobile):
+            return
+        number = whatsapp_number(self.mobile, settings.country_code())
+        if number is None:  # a local number
+            number = whatsapp_number(self.mobile, ask_country_code(self))
+        if number is None:
             return
         if not QDesktopServices.openUrl(QUrl(f"whatsapp://send?phone={number}")):
             QDesktopServices.openUrl(QUrl(f"https://wa.me/{number}"))
@@ -342,7 +350,7 @@ class BusinessCardDialog(QDialog):
         self.close()
 
     def _ask_save_path(self, title: str, file_filter: str, suffix: str) -> str | None:
-        default_name = f"{self.data.get('Name') or 'business_card'}{suffix}"
+        default_name = safe_title(self.data.get("Name") or "business_card") + suffix
         path, _ = QFileDialog.getSaveFileName(self, title, default_name, file_filter)
         if not path:
             return None

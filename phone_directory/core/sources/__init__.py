@@ -15,14 +15,15 @@ from pathlib import Path
 import pandas as pd
 
 from phone_directory.core.directory import DirectoryError, merge_contacts, normalize
+from phone_directory.core.files import os_reason
 from phone_directory.core.search import SearchIndex
 from phone_directory.core.sources import csvfile, excel, jsonfile, vcard
-from phone_directory.core.sources.base import check_size
+from phone_directory.core.sources.base import RawTable, check_size
 from phone_directory.i18n import tr
 
 logger = logging.getLogger(__name__)
 
-READERS: dict[str, Callable[[Path], pd.DataFrame]] = {
+READERS: dict[str, Callable[[Path], RawTable]] = {
     ".xlsx": excel.read,
     ".xlsm": excel.read,
     ".csv": csvfile.read,
@@ -48,37 +49,44 @@ class LoadResult:
 
     df: pd.DataFrame
     sources: list[SourceInfo] = field(default_factory=list)
-
     index: SearchIndex | None = None
 
     @property
     def failed(self) -> list[SourceInfo]:
         return [s for s in self.sources if s.error]
 
+    @property
+    def nothing_readable(self) -> bool:
+        """True when there are sources but not one of them could be read."""
+        return bool(self.sources) and len(self.failed) == len(self.sources)
 
+
+# ------------------------------------------------------------------ one file
 def is_supported(path: Path) -> bool:
     """True for a readable contact file (not an Excel lock file or a hidden file)."""
-    name = path.name
-    return path.suffix.lower() in READERS and not name.startswith(("~$", "."))
+    return path.suffix.lower() in READERS and not path.name.startswith(("~$", "."))
 
 
-def read_source(path: str | Path) -> pd.DataFrame:
+def read_table(path: str | Path) -> RawTable:
     """Read and clean one file; the ``Source`` column holds the file name."""
     path = Path(path)
-    if not path.is_file():
-        raise DirectoryError(tr("File not found: {file}", file=str(path)))
     reader = READERS.get(path.suffix.lower())
-    if reader is None:
-        raise DirectoryError(tr("Unsupported file type: {type}", type=path.suffix or path.name))
-    check_size(path)
     try:
-        raw = reader(path)
-        df = normalize(raw)
+        if not path.is_file():
+            raise DirectoryError(tr("File not found: {file}", file=str(path)))
+        if reader is None:
+            raise DirectoryError(tr("Unsupported file type: {type}", type=path.suffix or path.name))
+        check_size(path)
+        table = reader(path)
+        table.contacts = normalize(table.contacts)
     except DirectoryError:
         raise
+    except OSError as exc:
+        raise DirectoryError(
+            tr("Could not open {file}: {reason}", file=path.name, reason=os_reason(exc))
+        ) from exc
     except Exception as exc:  # parsers raise many different exception types
-        logger.debug("Reader failure for %s", path.name, exc_info=True)
-        # The parser's own message is technical and may quote file contents: log only its type.
+        # The parser's own message may quote the file's contents: log only its type.
         logger.warning("Reader failure (%s) in a %s file", type(exc).__name__, path.suffix)
         raise DirectoryError(
             tr(
@@ -88,45 +96,42 @@ def read_source(path: str | Path) -> pd.DataFrame:
                 type=path.suffix,
             )
         ) from exc
-    df["Source"] = path.name
-    return df
+    table.contacts["Source"] = path.name
+    return table
 
 
-def skipped_lines(path: Path) -> list[int]:
-    """Line numbers the reader had to skip (only delimited text can have broken lines)."""
-    return csvfile.skipped_lines(path) if path.suffix.lower() in (".csv", ".tsv") else []
+def read_source(path: str | Path) -> pd.DataFrame:
+    """The contacts of one file."""
+    return read_table(path).contacts
 
 
+# ----------------------------------------------------------------- all files
 def discover(locations: Iterable[str | Path]) -> tuple[list[Path], list[SourceInfo]]:
     """Expand files and folders into the list of contact files to read.
 
     Folders are scanned (not recursively) for supported files. A location that does not
-    exist is reported as a failed source instead of being ignored silently.
+    exist or cannot be opened is reported as a failed source, not ignored silently.
     """
     files: list[Path] = []
     problems: list[SourceInfo] = []
     for location in map(Path, locations):
-        if location.is_dir():
-            found = sorted(
-                (p for p in location.iterdir() if p.is_file() and is_supported(p)),
-                key=lambda p: p.name.casefold(),
-            )
-            files.extend(found)
-        elif location.is_file():
-            files.append(location)
-        else:
-            problems.append(
-                SourceInfo(location, error=tr("File not found: {file}", file=str(location)))
-            )
+        try:
+            if location.is_dir():
+                found = [p for p in location.iterdir() if is_supported(p) and p.is_file()]
+                files += sorted(found, key=lambda p: p.name.casefold())
+            elif location.is_file():
+                files.append(location)
+            else:
+                error = tr("File not found: {file}", file=str(location))
+                problems.append(SourceInfo(location, error=error))
+        except OSError as exc:
+            error = tr("Could not open {file}: {reason}", file=str(location), reason=os_reason(exc))
+            problems.append(SourceInfo(location, error=error))
     return list(dict.fromkeys(files)), problems
 
 
 def load_all(locations: Iterable[str | Path]) -> LoadResult:
-    """Read every source in *locations* and merge them.
-
-    Raises ``DirectoryError`` only when nothing at all could be loaded.
-    """
-    locations = list(locations)
+    """Read every source in *locations* and merge them. Problems are in ``result.failed``."""
     files, sources = discover(locations)
     frames: list[pd.DataFrame] = []
     for path in files:
@@ -139,11 +144,5 @@ def load_all(locations: Iterable[str | Path]) -> LoadResult:
             logger.warning("%s", exc)
             info.error = str(exc)
         sources.append(info)
-
-    if not files and not sources:
-        where = ", ".join(str(p) for p in locations)
-        raise DirectoryError(tr("No contact files found in: {place}", place=where))
-    if sources and all(s.error for s in sources):
-        raise DirectoryError(sources[0].error or tr("Could not load any contact file."))
     df = merge_contacts(frames)
     return LoadResult(df, sources, SearchIndex(df))

@@ -32,6 +32,6 @@ def isolated_user(monkeypatch, tmp_path_factory):
         from PyQt6.QtWidgets import QApplication
 
         if QApplication.instance():
-            from phone_directory.ui.widgets import apply_layout_direction
+            from phone_directory.ui.widgets import apply_language
 
-            apply_layout_direction()
+            apply_language()

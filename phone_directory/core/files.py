@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import errno
 import os
+import re
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -14,6 +15,19 @@ from phone_directory.i18n import tr
 
 TEMP_PREFIX = ".phone-directory-"  # hidden, so it is never picked up as a contact file
 TEMP_SUFFIX = ".tmp"
+
+_UNSAFE_CHARS = re.compile(r"[^\w.\- ()\u0600-\u06ff]")
+
+
+def safe_name(name: str) -> str:
+    """A file name that cannot escape its folder or hide as a lock/hidden file."""
+    cleaned = _UNSAFE_CHARS.sub("_", Path(name).name).strip(" .")
+    return cleaned.lstrip("~") or "contacts"
+
+
+def safe_title(text: str) -> str:
+    """*text* as a file name without extension: ``"Sales A/B"`` becomes ``"Sales A-B"``."""
+    return safe_name(re.sub(r"[\\/]", "-", text))[:100].strip()
 
 
 @contextlib.contextmanager

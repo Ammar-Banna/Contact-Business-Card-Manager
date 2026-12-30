@@ -14,6 +14,7 @@ from PyQt6.QtGui import QDesktopServices  # noqa: E402
 from PyQt6.QtWidgets import QLabel  # noqa: E402
 
 from phone_directory.ui.card_dialog import BusinessCardDialog  # noqa: E402
+from tests.test_ui import wait_for  # noqa: E402
 
 HOSTILE = {
     "Name": "<img src='http://evil.example/x.png'><b>Mallory</b>",
@@ -45,7 +46,11 @@ def test_main_window_messages_are_plain_text(qapp):
     from phone_directory.ui.main_window import PhoneDirectoryApp
 
     window = PhoneDirectoryApp()
-    assert window.splash_message.textFormat() == Qt.TextFormat.PlainText
+    wait_for(window.loading_thread)
+    qapp.processEvents()
+    contacts = window.contact_list
+    for label in (window.status_label, contacts.empty_title, contacts.empty_hint):
+        assert label.textFormat() == Qt.TextFormat.PlainText
     window.close()
 
 
@@ -56,6 +61,7 @@ def test_main_window_messages_are_plain_text(qapp):
         "a@b.com&cc=evil@x.com",
         "a b@x.com",
         "a@b.com\nBcc: evil@x.com",
+        "a@b.com\n",
         "<script>@x.com",
         "no-at-sign",
         "",
@@ -100,7 +106,6 @@ def QDesktopServices_to_path(url: str) -> str:  # noqa: N802
 def test_contact_names_are_not_written_to_the_log(qapp, monkeypatch, tmp_path, caplog):
     from phone_directory import config
     from phone_directory.ui.main_window import PhoneDirectoryApp
-    from tests.test_ui import wait_for
 
     data = tmp_path / "data"
     data.mkdir()
@@ -112,14 +117,14 @@ def test_contact_names_are_not_written_to_the_log(qapp, monkeypatch, tmp_path, c
     wait_for(window.loading_thread)
     qapp.processEvents()
     with caplog.at_level(logging.DEBUG):
-        window.show_business_card(window.tree.topLevelItem(0))
+        window.contact_list.open_first()
     assert "Secret Person" not in caplog.text
     assert "secret@x.com" not in caplog.text
     window.close()
 
 
 def test_tooltips_cannot_inject_markup():
-    from phone_directory.utils.helpers import plain_tooltip
+    from phone_directory.ui.widgets import plain_tooltip
 
     assert "<img" not in plain_tooltip("<img src=x>")
     assert plain_tooltip("a & b").startswith("<p>")

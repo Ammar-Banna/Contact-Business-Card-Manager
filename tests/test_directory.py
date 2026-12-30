@@ -8,13 +8,12 @@ import pytest
 from phone_directory import config
 from phone_directory.core.directory import (
     DirectoryError,
-    clean_value,
     contact_at,
     normalize,
 )
 from phone_directory.core.search import SearchIndex
 from phone_directory.core.sources import read_source
-from phone_directory.utils.helpers import digits_only
+from phone_directory.core.text import clean_value, digits_only
 
 
 def find(df, term):

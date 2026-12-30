@@ -4,13 +4,22 @@ from __future__ import annotations
 
 import io
 import zipfile
+from collections.abc import Iterator
+from contextlib import closing
 from pathlib import Path
-
-import pandas as pd
+from typing import Any
 
 from phone_directory.core.directory import DirectoryError
-from phone_directory.core.sources.base import MAX_ROWS, MAX_UNCOMPRESSED_BYTES
+from phone_directory.core.sources.base import (
+    MAX_COLUMNS,
+    MAX_UNCOMPRESSED_BYTES,
+    RawTable,
+    table_from_rows,
+)
 from phone_directory.i18n import tr
+
+#: What a formula that failed shows; never a real value.
+_CELL_ERRORS = {"#N/A", "#REF!", "#NAME?", "#VALUE!", "#DIV/0!", "#NULL!", "#NUM!"}
 
 
 def _require_safe_xml() -> None:
@@ -42,18 +51,25 @@ def _check_archive(path: Path, data: io.BytesIO) -> None:
         )
 
 
-def read(path: Path) -> pd.DataFrame:
+def _rows(sheet: Any) -> Iterator[list[Any]]:
+    # The width is limited here because openpyxl fills every gap: one stray cell in the last
+    # column would otherwise cost gigabytes.
+    for row in sheet.iter_rows(max_col=MAX_COLUMNS, values_only=True):
+        yield [None if isinstance(c, str) and c in _CELL_ERRORS else c for c in row]
+
+
+def read(path: Path) -> RawTable:
+    from openpyxl import load_workbook
+
     _require_safe_xml()
     # Read the whole file at once and close it at once. On Windows an open file cannot be
     # replaced, so holding it open while parsing would make Excel's "Save" fail whenever it
     # coincides with a reload. The size limit (checked by the caller) bounds the memory.
     data = io.BytesIO(path.read_bytes())
     _check_archive(path, data)
-    df = pd.read_excel(
-        data, sheet_name=0, dtype=str, keep_default_na=False, engine="openpyxl", nrows=MAX_ROWS + 1
-    )
-    if len(df) > MAX_ROWS:
-        raise DirectoryError(
-            tr("{file} has more than {limit:,} contacts.", file=path.name, limit=MAX_ROWS)
-        )
-    return df
+    with closing(load_workbook(data, read_only=True, data_only=True, keep_links=False)) as book:
+        sheet = book.worksheets[0]
+        sheet.reset_dimensions()  # some programs write a wrong size
+        rows = _rows(sheet)
+        header = next((row for row in rows if any(row)), [])
+        return table_from_rows(path, header, rows)

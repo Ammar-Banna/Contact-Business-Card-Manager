@@ -27,15 +27,33 @@ def _load() -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def saved_language() -> str | None:
-    """The language the user picked, or ``None`` if they never did."""
-    value = _load().get("language")
+def _text(key: str) -> str | None:
+    value = _load().get(key)
     return value if isinstance(value, str) else None
 
 
-def save_language(code: str) -> None:
-    """Remember *code* for the next start. Raises ``OSError`` if it cannot be written."""
-    data = {**_load(), "language": code}
+def _save(key: str, value: str) -> None:
+    """Raises ``OSError`` if the file cannot be written."""
+    data = {**_load(), key: value}
     _path().parent.mkdir(parents=True, exist_ok=True)
     with atomic_write(_path()) as stream:
         stream.write(json.dumps(data, indent=2).encode("utf-8"))
+
+
+def saved_language() -> str | None:
+    """The language the user picked, or ``None`` if they never did."""
+    return _text("language")
+
+
+def save_language(code: str) -> None:
+    _save("language", code)
+
+
+def country_code() -> str:
+    """Digits put before local phone numbers for WhatsApp, such as ``"966"``, or ``""``."""
+    code = _text("country_code") or ""
+    return code if code.isascii() and code.isdigit() else ""
+
+
+def save_country_code(code: str) -> None:
+    _save("country_code", code)

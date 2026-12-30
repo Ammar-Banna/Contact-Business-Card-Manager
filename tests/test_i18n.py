@@ -150,7 +150,7 @@ def test_switching_to_arabic_and_back_at_runtime(window, qapp):
     pick_language(window, "العربية")
     assert settings.saved_language() == "ar"
     assert qapp.layoutDirection() == Qt.LayoutDirection.RightToLeft
-    assert window.search_entry.text() == "ali" and window.tree.topLevelItemCount() == 1
+    assert window.search_entry.text() == "ali" and window.contact_list.tree.topLevelItemCount() == 1
     settle(window)
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
@@ -178,7 +178,7 @@ def test_switching_while_collapsed_stays_collapsed(window):
     window.is_minimized = True
     window.change_language("ar")
     assert window.content_widget.isHidden()
-    assert window.minimize_button.text() == "▲"
+    assert window.title_bar.minimize_button.text() == "▲"
     settle(window)
 
 

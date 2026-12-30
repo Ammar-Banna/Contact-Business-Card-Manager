@@ -12,8 +12,9 @@ import pandas as pd
 import pytest
 
 from phone_directory import config
-from phone_directory.core import importer
-from phone_directory.core.directory import CONTACT_COLUMNS, DirectoryError, normalize
+from phone_directory.core import data_folder, importer
+from phone_directory.core.columns import CONTACT_COLUMNS
+from phone_directory.core.directory import DirectoryError, normalize
 from phone_directory.core.exporter import export_contacts
 from phone_directory.core.importer import import_files, inspect_files
 from phone_directory.core.sources import discover, load_all, read_source
@@ -176,15 +177,15 @@ def packaged(tmp_path, monkeypatch):
 
 def test_running_from_source_never_creates_data(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
-    config.prepare_data_folder()
+    data_folder.prepare()
     assert not (tmp_path / "data").exists()
 
 
 def test_installed_copy_uses_the_user_folder_and_keeps_edits(packaged, tmp_path):
     assert config.DATA_DIR == tmp_path / "user" / "data"
-    config.prepare_data_folder()
+    data_folder.prepare()
     mine = write(config.DATA_DIR / "Phone directory.csv", "Name\nMine\n")
-    config.prepare_data_folder()  # a newer version starts
+    data_folder.prepare()  # a newer version starts
     assert "Mine" in mine.read_text()
     assert not (packaged / "data").exists()
 
@@ -198,7 +199,7 @@ def test_contacts_beside_the_program_move_to_the_user_folder(packaged):
     old = packaged / "data"
     old.mkdir()
     write(old / "mine.csv", "Name\nMine\n")
-    config.prepare_data_folder()
+    data_folder.prepare()
     assert [p.name for p in config.DATA_DIR.iterdir()] == ["mine.csv"]  # and no sample
     assert not old.exists()
     assert (packaged / "data (moved to AppData)" / "mine.csv").exists()
@@ -216,7 +217,7 @@ def test_move_works_when_the_program_folder_is_read_only(packaged, monkeypatch):
         return rename(self, target)
 
     monkeypatch.setattr(type(old), "rename", deny)
-    config.prepare_data_folder()
+    data_folder.prepare()
     assert (config.DATA_DIR / "mine.csv").exists() and (old / "mine.csv").exists()
 
 
@@ -225,7 +226,7 @@ def test_existing_user_contacts_win_over_ones_beside_the_program(packaged):
     write(config.DATA_DIR / "current.csv", "Name\nNew\n")
     (packaged / "data").mkdir()
     write(packaged / "data" / "old.csv", "Name\nOld\n")
-    config.prepare_data_folder()
+    data_folder.prepare()
     assert [p.name for p in config.DATA_DIR.iterdir()] == ["current.csv"]
     assert (packaged / "data" / "old.csv").exists()
 
@@ -238,7 +239,7 @@ def test_interrupted_move_starts_again(packaged):
     partial = config.DATA_DIR.with_name("data.partial")
     partial.mkdir()
     write(partial / "a.csv", "Na")
-    config.prepare_data_folder()
+    data_folder.prepare()
     assert (config.DATA_DIR / "a.csv").read_text() == "Name\nA\n"
     assert (config.DATA_DIR / "b.csv").exists() and not partial.exists()
 
@@ -385,12 +386,12 @@ def test_menu_header_and_keyboard(window, qapp):
     window.activateWindow()
     window.search_entry.setFocus()
     QTest.keyClick(window.search_entry, Qt.Key.Key_Down)
-    assert window.tree.currentItem() is window.tree.topLevelItem(0)
+    assert window.contact_list.tree.currentItem() is window.contact_list.tree.topLevelItem(0)
 
 
 def test_similar_names_are_announced(window):
     window.search_entry.setText("mohamed")
-    assert window.tree.topLevelItemCount() == 1
+    assert window.contact_list.tree.topLevelItemCount() == 1
     assert "similar names" in window.status_label.text()
     window.search_entry.setText("ali")
     assert "similar" not in window.status_label.text()
