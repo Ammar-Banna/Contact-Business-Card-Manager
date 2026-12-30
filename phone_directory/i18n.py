@@ -101,9 +101,7 @@ ARABIC = {
     "{count} failed (see \u22ef menu)": "تعذرت قراءة {count} (انظر قائمة \u22ef)",
     "Reloaded {contacts}": "أُعيد تحميل {contacts}",
     "Reload failed: {reason}": "تعذرت إعادة التحميل: {reason}",
-    "Drop a contacts file here to import it, or press Esc to close.": (
-        "أفلت ملف جهات اتصال هنا لاستيراده، أو اضغط Esc للإغلاق."
-    ),
+    "The contacts could not be read": "تعذرت قراءة جهات الاتصال",
     "Import contacts (or drop files on the window)": (
         "استيراد جهات اتصال (أو أفلت الملفات على النافذة)"
     ),
@@ -117,6 +115,15 @@ ARABIC = {
     "Undo last import": "التراجع عن آخر استيراد",
     "Undo last import (none in this session)": "التراجع عن آخر استيراد (لا يوجد في هذه الجلسة)",
     "Export all contacts...": "تصدير كل جهات الاتصال...",
+    "Remove the sample contacts": "حذف جهات الاتصال التجريبية",
+    "The sample contacts were removed.": "حُذفت جهات الاتصال التجريبية.",
+    "The sample contacts could not be removed.": "تعذر حذف جهات الاتصال التجريبية.",
+    "Country code for WhatsApp...": "رمز الدولة لواتساب...",
+    "Country code": "رمز الدولة",
+    "WhatsApp needs the country code. Which one belongs to numbers written without it, "
+    "such as 05...? For example: 966": (
+        "يحتاج واتساب إلى رمز الدولة. ما رمز الأرقام المكتوبة بدونه، مثل 05...؟ مثال: 966"
+    ),
     "Contact sources...": "مصادر جهات الاتصال...",
     "Open the contacts folder": "فتح مجلد جهات الاتصال",
     "The contacts are in {folder}": "جهات الاتصال في {folder}",
@@ -142,6 +149,7 @@ ARABIC = {
     "{new:,} new · {known:,} already in the directory": (
         "الجديدة: {new:,} · الموجودة في الدليل: {known:,}"
     ),
+    "{count:,} repeated": "المكررة: {count:,}",
     "The original file is not changed, and you can undo the import afterwards.": (
         "لن يتغير الملف الأصلي، ويمكنك التراجع عن الاستيراد بعده."
     ),
@@ -201,6 +209,7 @@ ARABIC = {
     "Line {line}: skipped, it has more columns than the header": (
         "السطر {line}: تُخطّي لأن أعمدته أكثر من أعمدة العنوان"
     ),
+    "Columns that are not used: {columns}": "أعمدة غير مستخدمة: {columns}",
     "Unsupported file type: {type}": "نوع ملف غير مدعوم: {type}",
     "{file} contains no contacts.": "لا توجد جهات اتصال في {file}.",
     "Could not open {file}: {reason}": "تعذر فتح {file}: {reason}",
@@ -221,10 +230,8 @@ ARABIC = {
         "تعذرت قراءة {file}. قد يكون الملف تالفًا أو ليس من نوع {type} فعلًا. "
         "افتحه في برنامجه الأصلي واحفظه من جديد."
     ),
-    "No contact files found in: {place}": "لا توجد ملفات جهات اتصال في: {place}",
-    "Could not load any contact file.": "تعذر تحميل أي ملف جهات اتصال.",
     "Reading Excel files safely requires the 'defusedxml' package (pip install defusedxml).": (
-        "قراءة ملفات Excel بأمان تتطلب حزمة defusedxml ‏(pip install defusedxml)."
+        "قراءة ملفات Excel بأمان تتطلب حزمة defusedxml (pip install defusedxml)."
     ),
     "{file} is not a valid Excel workbook.": "{file} ليس مصنف Excel صحيحًا.",
     "{file} expands to an unreasonable size and was rejected.": (

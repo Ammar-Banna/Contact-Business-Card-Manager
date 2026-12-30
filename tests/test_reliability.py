@@ -15,20 +15,19 @@ from PyQt6.QtCore import QEventLoop, QTimer  # noqa: E402
 
 from phone_directory import app as app_module  # noqa: E402
 from phone_directory import config  # noqa: E402
-from phone_directory.core import loader_thread  # noqa: E402
-from phone_directory.core.directory import DirectoryError  # noqa: E402
-from phone_directory.core.loader_thread import LoadingThread  # noqa: E402
 from phone_directory.core.sources import LoadResult, SourceInfo  # noqa: E402
+from phone_directory.ui import workers  # noqa: E402
+from phone_directory.ui.workers import LoadingThread  # noqa: E402
 from tests.test_ui import wait_for  # noqa: E402
 
 
 def run_thread(thread):
-    out = {"result": None, "error": None}
-    thread.loading_complete.connect(lambda r: out.update(result=r))
-    thread.error_occurred.connect(lambda m: out.update(error=m))
+    results = []
+    thread.loading_complete.connect(results.append)
     thread.start()
     wait_for(thread)
-    return out
+    assert len(results) == 1
+    return results[0]
 
 
 @pytest.fixture
@@ -36,38 +35,39 @@ def fast_retries(monkeypatch):
     monkeypatch.setattr(LoadingThread, "RETRY_DELAY_SECONDS", 0)
 
 
-def test_transient_failure_is_retried_and_succeeds(qapp, monkeypatch, fast_retries):
-    ok = LoadResult(pd.DataFrame({"Name": ["A"]}), [SourceInfo(config.DATA_DIR, 1)])
+def outcomes(monkeypatch, *results):
+    """Make each attempt to load return the next result; the last one repeats."""
     calls = []
 
-    def flaky(_locations):
+    def load(_locations):
         calls.append(1)
-        if len(calls) < 3:
-            raise DirectoryError("half-written file")
-        return ok
+        return results[min(len(calls), len(results)) - 1]
 
-    monkeypatch.setattr(loader_thread, "load_all", flaky)
-    out = run_thread(LoadingThread([config.DATA_DIR]))
-    assert out["result"] is ok and out["error"] is None
+    monkeypatch.setattr(workers, "load_all", load)
+    return calls
+
+
+GOOD = LoadResult(pd.DataFrame({"Name": ["A"]}), [SourceInfo(config.DATA_DIR, 1)])
+BROKEN = LoadResult(pd.DataFrame({"Name": []}), [SourceInfo(config.DATA_DIR, error="broken")])
+MISSING = LoadResult(pd.DataFrame({"Name": []}))  # Excel is replacing the only file
+
+
+def test_transient_failure_is_retried_and_succeeds(qapp, monkeypatch, fast_retries):
+    calls = outcomes(monkeypatch, BROKEN, MISSING, GOOD)
+    assert run_thread(LoadingThread([config.DATA_DIR])) is GOOD
     assert len(calls) == 3
 
 
 def test_persistent_failure_reports_after_all_retries(qapp, monkeypatch, fast_retries):
-    calls = []
-    monkeypatch.setattr(
-        loader_thread,
-        "load_all",
-        lambda _l: calls.append(1) or (_ for _ in ()).throw(DirectoryError("broken")),
-    )
-    out = run_thread(LoadingThread([config.DATA_DIR]))
-    assert out["error"] == "broken" and out["result"] is None
+    calls = outcomes(monkeypatch, BROKEN)
+    assert run_thread(LoadingThread([config.DATA_DIR])) is BROKEN
     assert len(calls) == LoadingThread.RETRIES + 1
 
 
 def test_unexpected_exception_is_reported_not_raised(qapp, monkeypatch, fast_retries):
-    monkeypatch.setattr(loader_thread, "load_all", lambda _l: 1 / 0)
-    out = run_thread(LoadingThread([config.DATA_DIR]))
-    assert "unexpected went wrong" in out["error"]
+    monkeypatch.setattr(workers, "load_all", lambda _l: 1 / 0)
+    result = run_thread(LoadingThread([config.DATA_DIR]))
+    assert result.nothing_readable and "unexpected went wrong" in result.failed[0].error
 
 
 def test_exception_hook_logs_and_does_not_abort(qapp, monkeypatch, caplog):
@@ -157,8 +157,8 @@ def test_worst_day_file_replaced_100_times_while_the_user_clicks(qapp, monkeypat
         replace_like_excel(tmp, sheet)
         window.load_directory()  # hammer reloads on top of the watcher's own
         qapp.processEvents()
-        if i % 10 == 0 and window.tree.topLevelItemCount():
-            window.show_business_card(window.tree.topLevelItem(0))
+        if i % 10 == 0 and window.contact_list.tree.topLevelItemCount():
+            window.contact_list.open_first()
         if i % 25 == 0:
             window.search_entry.setText("a" if i % 50 == 0 else "")
 
@@ -169,6 +169,6 @@ def test_worst_day_file_replaced_100_times_while_the_user_clicks(qapp, monkeypat
     wait_for(window.loading_thread)
     window.search_entry.setText("")
     qapp.processEvents()
-    assert window.tree.topLevelItemCount() == len(final)
+    assert window.contact_list.tree.topLevelItemCount() == len(final)
     window.close()
     assert not window.loading_thread.isRunning()

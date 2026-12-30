@@ -8,13 +8,14 @@ import pytest
 
 from phone_directory.core.directory import (
     DirectoryError,
-    clean_value,
     merge_contacts,
     normalize,
 )
-from phone_directory.core.importer import import_files, inspect_files, safe_name, unique_path
+from phone_directory.core.files import safe_name
+from phone_directory.core.importer import import_files, inspect_files, unique_path
 from phone_directory.core.search import SearchIndex
 from phone_directory.core.sources import discover, load_all, read_source
+from phone_directory.core.text import clean_value
 
 
 def find(df, term):
@@ -144,17 +145,18 @@ def test_one_broken_source_does_not_hide_the_others(tmp_path):
     assert [s.path.name for s in result.failed] == ["bad.json"]
 
 
-def test_all_sources_broken_raises(tmp_path):
+def test_all_sources_broken_is_reported(tmp_path):
     write(tmp_path / "bad.json", "{not json")
-    with pytest.raises(DirectoryError, match="not valid JSON"):
-        load_all([tmp_path])
+    result = load_all([tmp_path])
+    assert result.nothing_readable and result.df.empty
+    assert "not valid JSON" in result.failed[0].error
 
 
-def test_empty_folder_and_missing_location(tmp_path):
-    with pytest.raises(DirectoryError, match="No contact files"):
-        load_all([tmp_path])
-    with pytest.raises(DirectoryError, match="File not found"):
-        load_all([tmp_path / "missing.xlsx"])
+def test_empty_folder_is_an_empty_directory_and_a_missing_file_a_problem(tmp_path):
+    empty = load_all([tmp_path])
+    assert empty.df.empty and not empty.failed and not empty.nothing_readable
+    missing = load_all([tmp_path / "missing.xlsx"])
+    assert missing.nothing_readable and "File not found" in missing.failed[0].error
 
 
 def test_discover_skips_lock_and_hidden_files(tmp_path):

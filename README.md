@@ -115,7 +115,8 @@ are never overwritten, and *Undo last import* in the **⋯** menu takes it back.
 
 **Back up** everything with **⋯ → Export all contacts**.
 
-> The bundled workbook contains **sample data** for demonstration.
+> The bundled workbook contains **sample data** for demonstration. The Windows version offers to
+> remove it when you import your own file.
 
 ### Configuration
 
@@ -143,28 +144,33 @@ Contact-Business-Card-Manager/
 │   ├── app.py                  # Application setup, logging, crash handling, single instance
 │   ├── config.py               # Paths, colours, environment settings
 │   ├── i18n.py                 # English and Arabic interface text
-│   ├── settings.py             # Remembered preferences (language)
+│   ├── settings.py             # Remembered preferences (language, country code)
 │   ├── core/                   # No Qt in here
-│   │   ├── directory.py        # Clean, merge and de-duplicate contacts
+│   │   ├── text.py             # Clean and compare names, e-mails and numbers
+│   │   ├── columns.py          # Recognise columns by their headers
+│   │   ├── directory.py        # Merge and de-duplicate contacts
 │   │   ├── search.py           # Forgiving search
 │   │   ├── importer.py         # Preview, then copy all or nothing
 │   │   ├── exporter.py         # Excel/CSV export
 │   │   ├── files.py            # Crash-safe file writing
-│   │   ├── loader_thread.py    # Background loading with retries
+│   │   ├── data_folder.py      # Contacts folder of the packaged program, sample contacts
 │   │   └── sources/            # Excel, CSV, vCard and JSON readers
-│   ├── ui/
-│   │   ├── main_window.py      # Search window
-│   │   ├── card_dialog.py      # Business card dialog
-│   │   ├── card_output.py      # Print, PDF and image rendering
-│   │   ├── transfer.py         # Import, undo and export in the background
-│   │   ├── dialogs.py          # Import preview, sources, shortcuts, about
-│   │   ├── widgets.py          # Shared widgets
-│   │   └── styles.py           # Style sheets
-│   └── utils/helpers.py
+│   └── ui/
+│       ├── main_window.py      # Main window: connects the parts below
+│       ├── title_bar.py        # Title and window buttons
+│       ├── contact_list.py     # Contact list and empty state
+│       ├── source_watcher.py   # Live reload
+│       ├── workers.py          # Background threads
+│       ├── card_dialog.py      # Business card dialog
+│       ├── card_output.py      # Print, PDF and image rendering
+│       ├── transfer.py         # Import, undo and export in the background
+│       ├── dialogs.py          # Import preview, sources, shortcuts, about
+│       ├── widgets.py          # Shared widgets
+│       └── styles.py           # Style sheets
 ├── tests/                      # Unit, security, reliability and headless UI tests
 ├── assets/                     # Branding (logo, app icon), icons, font
 ├── data/                       # Your contact files
-└── docs/                       # Architecture, data format, security, verification, build guide
+└── docs/                       # Architecture, data format, installing, verification, build guide
 ```
 
 How it fits together, with diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

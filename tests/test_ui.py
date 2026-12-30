@@ -43,14 +43,17 @@ def test_main_window_loads_and_searches(qapp):
     wait_for(window.loading_thread)
     qapp.processEvents()
 
-    assert window.tree.topLevelItemCount() == len(window.df) > 0
+    assert window.contact_list.tree.topLevelItemCount() == len(window.df) > 0
 
     window.search_entry.setText("5803")
-    names = [window.tree.topLevelItem(i).text(0) for i in range(window.tree.topLevelItemCount())]
+    names = [
+        window.contact_list.tree.topLevelItem(i).text(0)
+        for i in range(window.contact_list.tree.topLevelItemCount())
+    ]
     assert names == ["Richard John Snyder", "Samantha Rose Perez"]
 
     # Each row keeps its own index, so duplicates open the right card.
-    second = window.tree.topLevelItem(1).data(0, Qt.ItemDataRole.UserRole)
+    second = window.contact_list.tree.topLevelItem(1).data(0, Qt.ItemDataRole.UserRole)
     assert window.df.loc[second, "Name"] == "Samantha Rose Perez"
     window.close()
 
@@ -62,8 +65,9 @@ def test_missing_file_shows_error(qapp, monkeypatch, tmp_path):
     window = PhoneDirectoryApp()
     wait_for(window.loading_thread)
     qapp.processEvents()
-    assert window.main_widget is None
-    assert "File not found" in window.splash_message.text()
+    assert "could not be read" in window.contact_list.empty_title.text()
+    assert "File not found" in window.contact_list.empty_hint.text()
+    assert not window.title_bar.isHidden()  # with its close, import and menu buttons
     window.close()
 
 
@@ -125,13 +129,13 @@ def test_reload_after_file_changes(qapp, monkeypatch, tmp_path):
     window.load_directory()
     wait_for(window.loading_thread)
     qapp.processEvents()
-    assert window.tree.topLevelItemCount() == 3
+    assert window.contact_list.tree.topLevelItemCount() == 3
 
     path.write_bytes(b"not a workbook")
     window.load_directory()
     wait_for(window.loading_thread)
     qapp.processEvents()
-    assert window.tree.topLevelItemCount() == 3  # last good data is kept
+    assert window.contact_list.tree.topLevelItemCount() == 3  # last good data is kept
     assert window.status_label.text().startswith("Reload failed")
     window.close()
 
@@ -161,13 +165,13 @@ def test_import_adds_a_second_source_and_reloads(qapp, monkeypatch, tmp_path):
     window = PhoneDirectoryApp()
     wait_for(window.loading_thread)
     qapp.processEvents()
-    assert window.tree.topLevelItemCount() == 1
+    assert window.contact_list.tree.topLevelItemCount() == 1
 
     monkeypatch.setattr(window.transfer, "confirm", lambda preview: True)
     window.transfer.import_paths([str(incoming)])
     wait_until(lambda: not window.transfer.busy and len(window.df) == 2)
     qapp.processEvents()
-    assert window.tree.topLevelItemCount() == 2
+    assert window.contact_list.tree.topLevelItemCount() == 2
     assert "2 sources" in window._status_text()
     assert (data / "incoming.vcf").exists()
     window.close()

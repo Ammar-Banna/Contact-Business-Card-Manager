@@ -1,219 +1,132 @@
-"""Cleaning and merging contacts. This module has no Qt dependency."""
+"""Building the directory: validating contact tables and merging them into one."""
 
 from __future__ import annotations
 
-import math
-import re
-from typing import Any
+from typing import NamedTuple
 
 import pandas as pd
 
+from phone_directory.core.columns import CONTACT_COLUMNS, map_columns
+from phone_directory.core.text import fold, phone_key
 from phone_directory.i18n import tr
-from phone_directory.utils.helpers import digits_only
-
-#: The fields of a contact, in display order.
-CONTACT_COLUMNS: tuple[str, ...] = ("Name", "Number", "Email", "Phone", "Department")
-
-#: Columns a source must provide. Everything else may be empty.
-REQUIRED_COLUMNS: tuple[str, ...] = ("Name",)
-
-#: Longer values are cut, so a hostile or broken file cannot flood the interface.
-MAX_FIELD_LENGTH = 256
 
 
 class DirectoryError(Exception):
-    """Raised when a contact source cannot be used."""
+    """A problem with a contact source, described in words the user can read."""
 
 
-# ----------------------------------------------------------------- cleaning
-_WHITESPACE_RE = re.compile(r"[\t\r\n]+")
-# C0/C1 controls plus the bidi embedding/override characters (U+202A-U+202E), which
-# can make a name display differently from how it is stored.
-_CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e]")
-
-
-def clean_value(value: Any) -> str:
-    """Convert a cell to safe display text.
-
-    * Empty cells (``NaN``/``None``) become ``""``.
-    * Whole floats such as ``1234.0`` become ``"1234"``.
-    * Line breaks become spaces, control characters are removed, and the text is
-      stripped and cut to ``MAX_FIELD_LENGTH``.
-    """
-    if value is None or value is pd.NA:
-        return ""
-    if isinstance(value, float):
-        if math.isnan(value):
-            return ""
-        if value.is_integer():
-            return str(int(value))
-    text = _WHITESPACE_RE.sub(" ", str(value))
-    return _CONTROL_RE.sub("", text).strip()[:MAX_FIELD_LENGTH]
-
-
-# ------------------------------------------------------------ column naming
-def _header_key(header: Any) -> str:
-    """Lower-case a header and drop punctuation: ``"E-mail 1 - Value"`` -> ``"email1value"``."""
-    return re.sub(r"[^0-9a-z\u0600-\u06ff]", "", str(header).casefold())
-
-
-_ALIASES: dict[str, tuple[str, ...]] = {
-    "Name": ("name", "full name", "display name", "fn", "contact name", "الاسم", "الاسم الكامل"),
-    "Number": (
-        "number",
-        "extension",
-        "ext",
-        "internal number",
-        "التحويلة",
-        "رقم التحويلة",
-        "الرقم الداخلي",
-    ),
-    "Email": (
-        "email",
-        "e-mail",
-        "email address",
-        "e-mail address",
-        "mail",
-        "e-mail 1 - value",
-        "البريد",
-        "البريد الإلكتروني",
-    ),
-    "Phone": (
-        "phone",
-        "mobile",
-        "mobile phone",
-        "mobile number",
-        "cell",
-        "cell phone",
-        "tel",
-        "phone 1 - value",
-        "primary phone",
-        "الجوال",
-        "رقم الجوال",
-        "الهاتف",
-    ),
-    "Department": (
-        "department",
-        "dept",
-        "organization",
-        "organization name",
-        "organisation",
-        "company",
-        "org",
-        "القسم",
-        "الإدارة",
-        "الجهة",
-    ),
-}
-_LOOKUP = {_header_key(a): canon for canon, aliases in _ALIASES.items() for a in aliases}
-_NAME_PARTS = {
-    "first": {"firstname", "givenname"},
-    "middle": {"middlename", "additionalname"},
-    "last": {"lastname", "familyname", "surname"},
-}
-
-
-def map_columns(df: pd.DataFrame) -> pd.DataFrame:
-    """Rename recognised headers (any case, Arabic or English) to the contact columns.
-
-    Unknown columns are dropped. A name given as separate first/last columns, as in
-    Google or Outlook exports, is joined into ``Name``.
-    """
-    columns: dict[str, Any] = {}
-    parts: dict[str, Any] = {}
-    for header in df.columns:
-        key = _header_key(header)
-        canonical = _LOOKUP.get(key)
-        if canonical:
-            columns.setdefault(canonical, header)
-            continue
-        for part, keys in _NAME_PARTS.items():
-            if key in keys:
-                parts.setdefault(part, header)
-
-    out = pd.DataFrame({canon: df[header] for canon, header in columns.items()})
-    if "Name" not in out and parts:
-        pieces = [df[parts[p]] for p in ("first", "middle", "last") if p in parts]
-        out["Name"] = [
-            " ".join(filter(None, (clean_value(v) for v in row)))
-            for row in zip(*pieces, strict=True)
-        ]
-    return out
+def empty_directory() -> pd.DataFrame:
+    return pd.DataFrame(columns=[*CONTACT_COLUMNS, "Source"], dtype=object)
 
 
 def normalize(df: pd.DataFrame) -> pd.DataFrame:
     """Validate and clean a raw contacts table.
 
-    Headers are matched flexibly (see :func:`map_columns`), every cell becomes clean
-    text, a missing name falls back to the e-mail, phone or extension, and rows with
-    nothing in them are dropped. The result always has all of ``CONTACT_COLUMNS``.
+    Headers are matched flexibly (see :mod:`phone_directory.core.columns`), a missing name
+    falls back to the e-mail, phone or extension, and rows with nothing in them are dropped.
+    The result always has all of ``CONTACT_COLUMNS``.
     """
     mapped = map_columns(df)
-    missing = [col for col in REQUIRED_COLUMNS if col not in mapped.columns]
-    if missing:
-        raise DirectoryError(
-            tr("Missing required column(s): {columns}", columns=", ".join(missing))
-        )
+    if "Name" not in mapped:
+        raise DirectoryError(tr("Missing required column(s): {columns}", columns="Name"))
 
-    for col in CONTACT_COLUMNS:
-        if col not in mapped.columns:
-            mapped[col] = ""
-    out = mapped[list(CONTACT_COLUMNS)].astype(object).apply(lambda column: column.map(clean_value))
-
+    out = mapped.reindex(columns=list(CONTACT_COLUMNS), fill_value="").astype(object)
     for fallback in ("Email", "Phone", "Number"):
         out["Name"] = out["Name"].where(out["Name"] != "", out[fallback])
-    out = out[(out != "").any(axis=1)]
-    return out.reset_index(drop=True)
+    return out[(out != "").any(axis=1)].reset_index(drop=True)
 
 
-# ------------------------------------------------------------------ merging
-def _dedupe_key(df: pd.DataFrame) -> pd.Series:
+# ------------------------------------------------------- recognising a person
+class _Person(NamedTuple):
+    words: list[str]  # of the name; none if the contact has no name of its own
+    phone: str
+
+    def is_same_as(self, other: _Person) -> bool:
+        """Same name, or compatible names without contradicting phone numbers."""
+        if self.words == other.words:
+            return True
+        phones_agree = not self.phone or not other.phone or self.phone == other.phone
+        return phones_agree and self._name_fits(other)
+
+    def _name_fits(self, other: _Person) -> bool:
+        """True for "Ali H." and "Ali Omar Hassan": the shorter name fits in the longer."""
+        shorter, longer = sorted((self.words, other.words), key=len)
+        return all(any(b.startswith(a) or a.startswith(b) for b in longer) for a in shorter)
+
+
+def _number_people(emails: pd.Series, names: pd.Series, phones: pd.Series) -> list[int]:
+    """Tell apart the people who share one e-mail address, such as ``info@company.com``.
+
+    Returns 0 for the first person seen with an address, 1 for the second, and so on.
+    """
+    seen: dict[str, list[_Person]] = {}
+    numbers = []
+    for email, name, phone in zip(emails, names, phones, strict=True):
+        # A contact without a name is called by its e-mail, which does not say who it is.
+        words = [] if name == fold(email) else name.replace(".", " ").split()
+        person, people = _Person(words, phone), seen.setdefault(email, [])
+        matches = (n for n, other in enumerate(people) if person.is_same_as(other))
+        number = next(matches, len(people))
+        if number == len(people):
+            people.append(person)
+        numbers.append(number)
+    return numbers
+
+
+def _person_key(df: pd.DataFrame) -> pd.Series:
     """Identify the same person across sources, or ``""`` when there is nothing to go on.
 
-    Preference: e-mail, then name + phone digits, then name + extension. Two different
-    people who share an extension (and have different e-mails) are never merged.
+    Preference: e-mail and name, then name and phone, then name and extension.
     """
     email = df["Email"].str.casefold()
-    name = df["Name"].str.casefold()
-    phone = df["Phone"].map(digits_only)
+    name = df["Name"].map(fold)
+    phone = df["Phone"].map(phone_key)
     number = df["Number"]
 
-    key = ("e|" + email).where(email != "", "")
-    by_phone = ("p|" + name + "|" + phone).where((name != "") & (phone != ""), "")
-    by_number = ("n|" + name + "|" + number).where((name != "") & (number != ""), "")
-    key = key.where(key != "", by_phone)
-    return key.where(key != "", by_number)
+    key = ("n|" + name + "|" + number).where(number != "", "")
+    key = ("p|" + name + "|" + phone).where(phone != "", key)
+    key = ("e|" + email).where(email != "", key)
+
+    shared = (email != "") & email.duplicated(keep=False)
+    if shared.any():
+        people = _number_people(email[shared], name[shared], phone[shared])
+        key[shared] += [f"|{person}" for person in people]
+    return key
+
+
+# ------------------------------------------------------------------- merging
+def _join_sources(names: pd.Series) -> str:
+    return ", ".join(dict.fromkeys(name for name in names if isinstance(name, str)))
 
 
 def merge_contacts(frames: list[pd.DataFrame]) -> pd.DataFrame:
-    """Combine normalised tables from several sources into one sorted table.
+    """Combine normalised tables from several sources into one table sorted by name.
 
-    The same person found in more than one source is merged into one row: the first
-    source wins, and its blanks are filled from the later ones. The result is sorted by
-    name.
+    The same person found in more than one source becomes one row: the first source wins,
+    and its blanks are filled from the later ones.
     """
-    frames = [f for f in frames if len(f)]
+    frames = [frame for frame in frames if len(frame)]
     if not frames:
-        return pd.DataFrame(columns=list(CONTACT_COLUMNS) + ["Source"])
+        return empty_directory()
     df = pd.concat(frames, ignore_index=True)
     if "Source" not in df:
         df["Source"] = ""
     df["_order"] = range(len(df))
-    df["_key"] = _dedupe_key(df)
+    df["_key"] = _person_key(df)
 
-    keyed = df[df["_key"] != ""].replace({"": pd.NA})
-    agg: dict[str, Any] = {col: "first" for col in df.columns if col not in ("_key", "_order")}
-    agg["Source"] = lambda s: ", ".join(dict.fromkeys(v for v in s if isinstance(v, str) and v))
-    agg["_order"] = "min"
-    merged = keyed.groupby("_key", sort=False).agg(agg)
-
-    out = pd.concat([merged, df[df["_key"] == ""]], ignore_index=True)
-    out = out.drop(columns="_key").fillna("")
-    out = out.sort_values(["_order"]).drop(columns="_order")
+    recognised = df["_key"] != ""
+    merged = (
+        df[recognised]
+        .replace({"": pd.NA})  # "first" skips missing values
+        .groupby("_key", sort=False)
+        .agg(dict.fromkeys(CONTACT_COLUMNS, "first") | {"Source": _join_sources, "_order": "min"})
+    )
+    out = pd.concat([merged, df[~recognised].drop(columns="_key")]).fillna("")
+    out = out.sort_values("_order").drop(columns="_order")
     out = out.iloc[out["Name"].str.casefold().argsort(kind="stable")]
     return out.reset_index(drop=True)
 
 
 def contact_at(df: pd.DataFrame, index: int) -> dict[str, str]:
-    """Return the contact stored at row label *index* as a plain dict."""
+    """The contact stored at row label *index* as a plain dict."""
     return {key: str(value) for key, value in df.loc[index].items()}

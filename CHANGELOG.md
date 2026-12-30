@@ -3,6 +3,41 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.1] - 2026-12-30
+
+### Added
+- The sample contacts can be removed: while importing your first file, or from the **⋯** menu.
+- **⋯ → Country code for WhatsApp**, asked once when a number is written without it (`05...`).
+- Search also looks at the department, and finds a phone number with or without its country code.
+- The import preview lists columns that are not used and counts repeated rows separately.
+- Many more column names, in Arabic (with any spelling) and from Outlook.
+
+### Fixed
+- Different people sharing one e-mail address, such as `info@`, were merged into one.
+- CSV files with a delimiter at the end of every row had their columns shifted.
+- A CSV file with a quote that is never closed was cut short without a word; it is now rejected.
+- vCard: long Arabic names were cut, and iPhone files gave the office number instead of the mobile.
+- Outlook: the office phone was used even when there was a mobile number.
+- An empty contacts folder, or files that could not be read, left the program stuck on the loading
+  screen; it now opens and explains what to do. Contacts of deleted files leave the list.
+- Closing the program while it was loading crashed it.
+- Clicking minimize twice quickly left the window small.
+- <kbd>Enter</kbd> right after typing opened the wrong contact in very large directories.
+- A failed reload is reported until it is solved, and a reload keeps the selected contact.
+- A long list of sources was taller than the screen, and a shortened e-mail address could not be
+  read in full.
+- A file that is not permitted to be opened was described as damaged.
+- Standard buttons such as *Cancel* are Arabic in the Arabic interface.
+
+### Security
+- Small files built to use gigabytes of memory are read safely: only the columns that are needed
+  are kept.
+- More invisible direction characters are removed. One odd character made Excel export fail.
+- Reader errors, which can quote contact data, no longer reach the debug log.
+
+### Changed
+- Code reorganised into smaller modules; see `docs/ARCHITECTURE.md`.
+
 ## [1.2.0] - 2026-12-24
 
 ### Added

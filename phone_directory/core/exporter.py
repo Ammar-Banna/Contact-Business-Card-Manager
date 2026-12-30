@@ -10,7 +10,8 @@ from typing import BinaryIO
 
 import pandas as pd
 
-from phone_directory.core.directory import CONTACT_COLUMNS, DirectoryError
+from phone_directory.core.columns import CONTACT_COLUMNS
+from phone_directory.core.directory import DirectoryError
 from phone_directory.core.files import atomic_write, os_reason
 from phone_directory.i18n import tr
 

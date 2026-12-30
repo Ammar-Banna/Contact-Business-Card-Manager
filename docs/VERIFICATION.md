@@ -10,8 +10,9 @@ ruff check . && ruff format --check .
 QT_QPA_PLATFORM=offscreen pytest
 ```
 
-301 tests: data layer, every source format, UI, security (written to fail before the fixes),
+408 tests: data layer, every source format, UI, security (written to fail before the fixes),
 reliability and accessibility (WCAG contrast guards, accessible names).
+`tests/test_audit.py` holds one test for each fault found in the line-by-line review for 1.2.1.
 CI runs them on Linux (3 Python versions), Windows and macOS, plus `pip-audit`.
 
 ## Load limits measured
@@ -25,6 +26,9 @@ CI runs them on Linux (3 Python versions), Windows and macOS, plus `pip-audit`.
 | Same, 300,000 rows | 11.2 s |
 | Peak memory | 249 MB at 75,000 rows, 603 MB at 300,000 rows |
 | File replaced 500 times while a card is opened every 5th time | no exception, no thread or memory growth (129 to 149 MB), final list correct |
+
+Measured with 1.2.0. In 1.2.1 loading takes up to 10% longer (200,000 rows of CSV: 4.3 s instead of
+3.9 s), a search 21 ms instead of 17 ms, and the sample data gives an identical list.
 
 ## Failure drills (1.2.0)
 

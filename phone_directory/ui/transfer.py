@@ -2,17 +2,16 @@
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
-from PyQt6.QtCore import QDir, QFile, QObject, QStandardPaths, QThread, pyqtSignal
+from PyQt6.QtCore import QDir, QFile, QObject, QStandardPaths, pyqtSignal
 from PyQt6.QtWidgets import QDialog, QFileDialog, QWidget
 
 from phone_directory import config
-from phone_directory.core.directory import DirectoryError
+from phone_directory.core import data_folder
 from phone_directory.core.exporter import export_contacts
 from phone_directory.core.importer import (
     ImportedFile,
@@ -23,33 +22,10 @@ from phone_directory.core.importer import (
 from phone_directory.core.sources import SUPPORTED_SUFFIXES
 from phone_directory.i18n import plural, tr
 from phone_directory.ui.dialogs import ImportDialog
-
-logger = logging.getLogger(__name__)
+from phone_directory.ui.workers import TaskThread
 
 IMPORT_FAILED = "Import failed: {reason}"  # translated where they are shown
 EXPORT_FAILED = "Export failed: {reason}"
-
-
-class TaskThread(QThread):
-    """Run one function in the background and report its result or a readable error."""
-
-    succeeded = pyqtSignal(object)
-    failed = pyqtSignal(str)
-
-    def __init__(self, task: Callable[[], Any], parent: QObject | None = None):
-        super().__init__(parent)
-        self._task = task
-
-    def run(self) -> None:
-        try:
-            result = self._task()
-        except DirectoryError as exc:
-            self.failed.emit(str(exc))
-        except Exception:
-            logger.exception("Background task failed")
-            self.failed.emit(tr("Something unexpected went wrong. Details are in the error log."))
-        else:
-            self.succeeded.emit(result)
 
 
 class ContactTransfer(QObject):
@@ -64,6 +40,7 @@ class ContactTransfer(QObject):
         self._window = window
         self._contacts = contacts
         self._last_import: list[ImportedFile] = []
+        self._replace_sample = False  # chosen in the import dialog
         self.thread_: TaskThread | None = None
 
     # -------------------------------------------------------------- plumbing
@@ -77,8 +54,10 @@ class ContactTransfer(QObject):
 
     def wait(self) -> None:
         """Let a running copy or export finish (used when the window closes)."""
-        if self.thread_ is not None:
-            self.thread_.wait()
+        thread, self.thread_ = self.thread_, None
+        if thread is not None:
+            thread.succeeded.disconnect()  # no import dialog for a closed window
+            thread.wait()
 
     def _start(self, task: Callable[[], Any], done: Callable[[Any], None], failure: str) -> None:
         thread = TaskThread(task, self)
@@ -128,7 +107,11 @@ class ContactTransfer(QObject):
         )
 
     def confirm(self, preview: ImportPreview) -> bool:
-        return ImportDialog(preview, self._window).exec() == QDialog.DialogCode.Accepted
+        dialog = ImportDialog(preview, self._window, has_sample=bool(data_folder.sample_files()))
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        self._replace_sample = dialog.replaces_sample
+        dialog.deleteLater()
+        return accepted
 
     def _review(self, preview: ImportPreview, folder: Path) -> None:
         if not preview.valid:
@@ -140,9 +123,15 @@ class ContactTransfer(QObject):
         # A drop or a shortcut can start another operation while the dialog is open.
         if self._refuse_if_busy():
             return
-        paths = [f.path for f in preview.valid]
+
+        def copy() -> list[ImportedFile]:
+            copied = import_files([f.path for f in preview.valid], folder)
+            if self._replace_sample:
+                data_folder.remove_sample()
+            return copied
+
         self._start(
-            lambda: import_files(paths, folder),
+            copy,
             lambda copied: self._imported(copied, preview.count),
             IMPORT_FAILED,
         )
@@ -180,6 +169,12 @@ class ContactTransfer(QObject):
     def _trash(path: Path) -> bool:
         result = QFile.moveToTrash(str(path))
         return result[0] if isinstance(result, tuple) else bool(result)
+
+    def remove_sample(self) -> None:
+        if data_folder.remove_sample():
+            self.data_changed.emit(tr("The sample contacts were removed."))
+        else:
+            self.message.emit(tr("The sample contacts could not be removed."))
 
     # ---------------------------------------------------------------- export
     def choose_and_export(self) -> None:

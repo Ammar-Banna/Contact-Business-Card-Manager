@@ -4,7 +4,8 @@ import pandas as pd
 import pytest
 
 from phone_directory.core.directory import normalize
-from phone_directory.core.search import SearchIndex, fold
+from phone_directory.core.search import SearchIndex
+from phone_directory.core.text import fold
 
 
 @pytest.fixture(scope="module")

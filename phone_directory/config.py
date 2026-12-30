@@ -7,16 +7,19 @@ from.
 
 from __future__ import annotations
 
-import contextlib
 import os
-import shutil
 import sys
 from pathlib import Path
 
 
+def is_packaged() -> bool:
+    """True in the installed or portable program, False when running from source."""
+    return getattr(sys, "frozen", False)
+
+
 def _resource_root() -> Path:
     """Folder that holds the read-only ``assets`` directory."""
-    if getattr(sys, "frozen", False):
+    if is_packaged():
         # PyInstaller unpacks bundled resources into ``sys._MEIPASS``.
         return Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
     return Path(__file__).resolve().parent.parent
@@ -40,7 +43,7 @@ def animation_ms(milliseconds: int) -> int:
 
 
 def state_dir() -> Path:
-    """Per-user folder for the log file and the single-instance lock (never shared)."""
+    """Per-user folder for settings, the log file and the single-instance lock."""
     slug = "phone-directory"
     if sys.platform == "win32":
         base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
@@ -50,21 +53,21 @@ def state_dir() -> Path:
     return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / slug
 
 
-def _program_dir() -> Path:
+def program_dir() -> Path:
     """Folder of the running executable (packaged builds only)."""
     return Path(sys.executable).resolve().parent
 
 
 def is_portable() -> bool:
     """True for the zip download, which keeps its contacts beside the program."""
-    return (_program_dir() / "portable.txt").is_file()
+    return (program_dir() / "portable.txt").is_file()
 
 
 def _data_dir() -> Path:
-    if not getattr(sys, "frozen", False):
+    if not is_packaged():
         return Path(__file__).resolve().parent.parent / "data"
     # An installed copy lives in Program Files, where a normal user cannot write.
-    return (_program_dir() if is_portable() else state_dir()) / "data"
+    return (program_dir() if is_portable() else state_dir()) / "data"
 
 
 #: Folder scanned for contact files (``.xlsx``, ``.csv``, ``.vcf``, ``.json``).
@@ -81,9 +84,9 @@ def source_locations() -> list[Path]:
     ``PHONE_DIRECTORY_SOURCES`` (paths separated by ``os.pathsep``) wins; the older
     ``PHONE_DIRECTORY_FILE`` names a single file; otherwise the ``data`` folder is used.
     """
-    multiple = os.environ.get("PHONE_DIRECTORY_SOURCES")
-    if multiple:
-        return [Path(p) for p in multiple.split(os.pathsep) if p.strip()]
+    multiple = os.environ.get("PHONE_DIRECTORY_SOURCES", "").split(os.pathsep)
+    if paths := [Path(p.strip()) for p in multiple if p.strip()]:
+        return paths
     single = os.environ.get("PHONE_DIRECTORY_FILE")
     return [Path(single)] if single else [DATA_DIR]
 
@@ -93,34 +96,10 @@ def import_dir() -> Path | None:
 
     It must be one of the folders being read, otherwise imports would seem to vanish.
     """
-    if not os.environ.get("PHONE_DIRECTORY_SOURCES") and not os.environ.get("PHONE_DIRECTORY_FILE"):
-        return DATA_DIR
-    return next((p for p in source_locations() if p.is_dir()), None)
-
-
-def prepare_data_folder() -> None:
-    """Create the contacts folder of a packaged build the first time it starts.
-
-    Contacts found beside the program (from a version that kept them there) are moved to
-    the user's folder; otherwise the sample is copied. An existing folder is never touched,
-    and an interrupted copy is started again instead of being mistaken for a complete one.
-    """
-    if not getattr(sys, "frozen", False) or DATA_DIR.exists():
-        return
-    old = _program_dir() / "data"
-    moving = old != DATA_DIR and old.is_dir() and any(old.iterdir())
-
-    partial = DATA_DIR.with_name("data.partial")
-    if partial.exists():
-        shutil.rmtree(partial)
-    shutil.copytree(old if moving else RESOURCE_ROOT / "sample", partial)
-    partial.rename(DATA_DIR)
-
-    if moving:
-        # Keep the original under a name that shows it is no longer read. In Program Files
-        # this is not permitted; it then simply stays where it was.
-        with contextlib.suppress(OSError):
-            old.rename(old.with_name("data (moved to AppData)"))
+    locations = source_locations()
+    if locations == [DATA_DIR]:
+        return DATA_DIR  # created by the first import if necessary
+    return next((p for p in locations if p.is_dir()), None)
 
 
 APP_FONT_FILES = (FONTS_DIR / "Tajawal-Regular.ttf", FONTS_DIR / "Tajawal-Bold.ttf")

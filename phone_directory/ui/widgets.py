@@ -1,23 +1,41 @@
-"""Small reusable widgets for the business card."""
+"""Small reusable widgets and helpers."""
 
 from __future__ import annotations
 
+import html
 import logging
 from collections.abc import Callable
 
-from PyQt6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import (
+    QEasingCurve,
+    QLibraryInfo,
+    QPoint,
+    QPropertyAnimation,
+    QSize,
+    Qt,
+    QTranslator,
+    pyqtSignal,
+)
 from PyQt6.QtGui import QFont, QFontMetrics, QIcon, QPainter, QPixmap
 from PyQt6.QtWidgets import QApplication, QFrame, QLabel, QPushButton, QWidget
 
 from phone_directory import config, i18n
 from phone_directory.config import Colors as C
-from phone_directory.utils.helpers import plain_tooltip
 
 logger = logging.getLogger(__name__)
 
 #: Base layout unit in pixels. Every card measurement is a multiple of it, so the whole
 #: card can be scaled by changing this one number.
 P = 14
+
+
+def plain_tooltip(text: str) -> str:
+    """Return *text* as a tooltip that Qt shows literally.
+
+    Qt renders a tooltip as HTML when it looks like markup, so data from a contact file
+    must be escaped and wrapped to be shown as written.
+    """
+    return f"<p>{html.escape(text)}</p>".replace("\n", "<br>")
 
 
 class ClickableLabel(QLabel):
@@ -147,8 +165,15 @@ def menu_button(
     return button
 
 
-def apply_layout_direction() -> None:
-    """Mirror the interface when its language is written from right to left."""
+_qt_translator = QTranslator()
+
+
+def apply_language() -> None:
+    """Make Qt follow the interface language: its own texts, and the layout direction."""
+    QApplication.removeTranslator(_qt_translator)
+    folder = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+    if _qt_translator.load(f"qtbase_{i18n.language()}", folder):  # "OK", "Cancel", "Copy"...
+        QApplication.installTranslator(_qt_translator)
     QApplication.setLayoutDirection(
         Qt.LayoutDirection.RightToLeft if i18n.is_rtl() else Qt.LayoutDirection.LeftToRight
     )

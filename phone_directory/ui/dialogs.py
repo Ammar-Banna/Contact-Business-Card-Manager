@@ -2,28 +2,39 @@
 
 from __future__ import annotations
 
+import logging
+import re
 from collections.abc import Sequence
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
+    QApplication,
+    QCheckBox,
     QDialog,
     QDialogButtonBox,
+    QFrame,
     QGridLayout,
+    QInputDialog,
     QLabel,
     QListWidget,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
 
-from phone_directory import __version__
+from phone_directory import __version__, settings
 from phone_directory.core.importer import ImportPreview
 from phone_directory.core.sources import SourceInfo
+from phone_directory.core.text import digits_only
 from phone_directory.i18n import isolate, ltr, plural, tr
 from phone_directory.ui import styles
 
+logger = logging.getLogger(__name__)
+
 MAX_ISSUES_SHOWN = 200
 WIDTH = 420
+MARGIN = 20
 
 
 def _text(text: str, style: str = styles.DIALOG_TEXT) -> QLabel:
@@ -39,10 +50,24 @@ def _fit_height(dialog: QDialog) -> None:
     dialog.resize(WIDTH, dialog.layout().heightForWidth(WIDTH))
 
 
+def _scrollable(content: QWidget, width: int) -> QScrollArea:
+    """*content* at its full height, or scrolling if that would not fit on the screen."""
+    area = QScrollArea()
+    area.setWidget(content)
+    area.setWidgetResizable(True)
+    area.setFrameShape(QFrame.Shape.NoFrame)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    limit = QApplication.primaryScreen().availableGeometry().height() * 2 // 3
+    area.setFixedHeight(min(content.layout().heightForWidth(width), limit))
+    return area
+
+
 class ImportDialog(QDialog):
     """Shows what an import would do and asks for the go-ahead."""
 
-    def __init__(self, preview: ImportPreview, parent: QWidget | None = None):
+    def __init__(
+        self, preview: ImportPreview, parent: QWidget | None = None, *, has_sample: bool = False
+    ):
         super().__init__(parent)
         files, count = preview.valid, preview.count
         self.setWindowTitle(tr("Import contacts"))
@@ -55,16 +80,22 @@ class ImportDialog(QDialog):
         contacts = plural(count, "contact")
         heading = tr("Import {contacts} from {source}", contacts=contacts, source=source)
         layout.addWidget(_text(heading, styles.HEADING))
-        self.summary = _text(
-            tr(
-                "{new:,} new · {known:,} already in the directory",
-                new=preview.new,
-                known=count - preview.new,
-            )
-            + "\n"
-            + tr("The original file is not changed, and you can undo the import afterwards.")
+        summary = tr(
+            "{new:,} new · {known:,} already in the directory",
+            new=preview.new,
+            known=preview.known,
         )
+        if preview.repeated:
+            summary += " · " + tr("{count:,} repeated", count=preview.repeated)
+        note = tr("The original file is not changed, and you can undo the import afterwards.")
+        self.summary = _text(f"{summary}\n{note}")
         layout.addWidget(self.summary)
+
+        self._sample_box = QCheckBox(tr("Remove the sample contacts"))
+        self._sample_box.setStyleSheet(styles.DIALOG_TEXT)
+        self._sample_box.setChecked(has_sample)
+        self._sample_box.setVisible(has_sample)
+        layout.addWidget(self._sample_box)
 
         problems = [
             tr("{file}: not imported. {reason}", file=f.path.name, reason=f.error)
@@ -102,6 +133,10 @@ class ImportDialog(QDialog):
         accept.setFocus()
         _fit_height(self)
 
+    @property
+    def replaces_sample(self) -> bool:
+        return self._sample_box.isChecked()
+
 
 class InfoDialog(QDialog):
     """A heading and rows of two columns, with a Close button."""
@@ -109,19 +144,22 @@ class InfoDialog(QDialog):
     def __init__(self, title: str, rows: Sequence[tuple[str, str]], parent: QWidget | None = None):
         super().__init__(parent)
         self.setWindowTitle(title)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setFixedWidth(WIDTH)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 20, 20, 16)
+        layout.setContentsMargins(MARGIN, 20, MARGIN, 16)
         layout.setSpacing(12)
         layout.addWidget(_text(title, styles.HEADING))
-        grid = QGridLayout()
+        table = QWidget()
+        grid = QGridLayout(table)
+        grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(16)
         grid.setVerticalSpacing(8)
         grid.setColumnStretch(1, 1)
         for row, (left, right) in enumerate(rows):
             grid.addWidget(_text(left, styles.DIALOG_KEY), row, 0, Qt.AlignmentFlag.AlignTop)
             grid.addWidget(_text(right), row, 1)
-        layout.addLayout(grid)
+        layout.addWidget(_scrollable(table, WIDTH - 2 * MARGIN))
         close = QPushButton(tr("Close"))
         close.setStyleSheet(styles.SECONDARY_BUTTON)
         close.clicked.connect(self.accept)
@@ -153,3 +191,24 @@ def sources_dialog(sources: Sequence[SourceInfo], parent: QWidget | None) -> Inf
 def about_dialog(log_folder: str, parent: QWidget | None) -> InfoDialog:
     rows = ((tr("Version"), __version__), (tr("Error log"), ltr(log_folder)))
     return InfoDialog(tr("About {app}", app=tr("Phone Directory")), rows, parent)
+
+
+def ask_country_code(parent: QWidget | None) -> str:
+    """Ask for the country code of local numbers and remember it. ``""`` if none was given."""
+    text, accepted = QInputDialog.getText(
+        parent,
+        tr("Country code"),
+        tr(
+            "WhatsApp needs the country code. Which one belongs to numbers written without it, "
+            "such as 05...? For example: 966"
+        ),
+        text=settings.country_code(),
+    )
+    code = digits_only(text).lstrip("0")
+    if not accepted or not re.fullmatch(r"\d{1,3}", code):
+        return ""
+    try:
+        settings.save_country_code(code)
+    except OSError:
+        logger.warning("The country code could not be saved")
+    return code

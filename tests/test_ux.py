@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QLabel, QPushButton  # noqa: E402
 
 from phone_directory import config  # noqa: E402
 from phone_directory.config import Colors as C  # noqa: E402
+from phone_directory.core.search import SearchIndex  # noqa: E402
 from phone_directory.ui.card_dialog import BusinessCardDialog  # noqa: E402
 from tests.test_ui import wait_for  # noqa: E402
 
@@ -67,34 +68,39 @@ def window(qapp, monkeypatch, tmp_path):
 
 def test_no_results_explains_and_offers_a_way_out(window):
     window.search_entry.setText("zzzz-nobody")
-    assert window.results_stack.currentIndex() == 1
-    assert "zzzz-nobody" in window.empty_title.text()
-    assert not window.clear_search_button.isHidden()
-    window.clear_search_button.click()
-    assert window.results_stack.currentIndex() == 0
-    assert window.tree.topLevelItemCount() == 2
+    assert window.contact_list.currentIndex() == 1
+    assert "zzzz-nobody" in window.contact_list.empty_title.text()
+    assert not window.contact_list.clear_search_button.isHidden()
+    window.contact_list.clear_search_button.click()
+    assert window.contact_list.currentIndex() == 0
+    assert window.contact_list.tree.topLevelItemCount() == 2
 
 
 def test_hostile_search_text_is_shown_literally(window):
     from PyQt6.QtCore import Qt
 
     window.search_entry.setText("<b>x</b>")
-    assert window.empty_title.textFormat() == Qt.TextFormat.PlainText
+    assert window.contact_list.empty_title.textFormat() == Qt.TextFormat.PlainText
 
 
 def test_empty_directory_tells_the_user_how_to_import(window):
     import pandas as pd
 
-    window.df = pd.DataFrame(columns=["Name", "Number", "Email", "Phone", "Department"])
-    window.update_tree()
-    assert window.results_stack.currentIndex() == 1
-    assert "No contacts yet" in window.empty_title.text()
-    assert "import" in window.empty_hint.text().lower()
-    assert window.clear_search_button.isHidden()
+    window.index = SearchIndex(
+        pd.DataFrame(columns=["Name", "Number", "Email", "Phone", "Department"])
+    )
+    window.update_list()
+    assert window.contact_list.currentIndex() == 1
+    assert "No contacts yet" in window.contact_list.empty_title.text()
+    assert "import" in window.contact_list.empty_hint.text().lower()
+    assert window.contact_list.clear_search_button.isHidden()
 
 
 def test_long_names_get_a_tooltip_with_the_full_name(window):
-    items = [window.tree.topLevelItem(i) for i in range(window.tree.topLevelItemCount())]
+    items = [
+        window.contact_list.tree.topLevelItem(i)
+        for i in range(window.contact_list.tree.topLevelItemCount())
+    ]
     by_name = {i.text(0): i for i in items}
     assert by_name["Ali"].toolTip(0) == ""
     assert "Z" * 80 in by_name["Z" * 80].toolTip(0)
@@ -158,7 +164,7 @@ def test_animations_stay_under_300ms():
 # ------------------------------------------------------------ large directories
 def test_small_directories_filter_instantly(window):
     window.search_entry.setText("ali")
-    assert window.tree.topLevelItemCount() == 1  # no waiting, no debounce
+    assert window.contact_list.tree.topLevelItemCount() == 1  # no waiting, no debounce
 
 
 def test_large_directories_wait_for_a_pause_in_typing(window, monkeypatch):
@@ -168,22 +174,22 @@ def test_large_directories_wait_for_a_pause_in_typing(window, monkeypatch):
 
     monkeypatch.setattr(main_window, "LARGE_DIRECTORY", 1)
     window.search_entry.setText("ali")
-    assert window.tree.topLevelItemCount() == 2  # not filtered yet
+    assert window.contact_list.tree.topLevelItemCount() == 2  # not filtered yet
     loop = QEventLoop()
     QTimer.singleShot(main_window.SEARCH_DEBOUNCE_MS + 150, loop.quit)
     loop.exec()
-    assert window.tree.topLevelItemCount() == 1
+    assert window.contact_list.tree.topLevelItemCount() == 1
 
 
 def test_huge_lists_are_capped_and_say_so(window, monkeypatch):
     from phone_directory.ui import main_window
 
     monkeypatch.setattr(main_window, "MAX_LIST_ROWS", 1)
-    window.update_tree()
-    assert window.tree.topLevelItemCount() == 1
+    window.update_list()
+    assert window.contact_list.tree.topLevelItemCount() == 1
     assert "Showing 1 of 2" in window.status_label.text()
     window.search_entry.setText("ali")  # narrowing below the cap removes the note
-    assert window.tree.topLevelItemCount() == 1
+    assert window.contact_list.tree.topLevelItemCount() == 1
     assert "Showing" not in window.status_label.text()
     assert window.status_label.text().startswith("2 contacts")
 
@@ -192,7 +198,7 @@ def test_every_sample_extension_is_shown_in_full(qapp):
     """Regression: some four-digit extensions were cut to "46..."."""
     from PyQt6.QtGui import QFont, QFontMetrics
 
-    from phone_directory.ui.main_window import NUMBER_WIDTH
+    from phone_directory.ui.contact_list import NUMBER_WIDTH
 
     font = QFont(qapp.font())
     font.setPixelSize(18)  # styles.RESULTS_TREE

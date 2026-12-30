@@ -14,8 +14,9 @@ from PyQt6.QtGui import QFont, QFontDatabase
 from PyQt6.QtWidgets import QApplication, QMessageBox, QStyleFactory
 
 from phone_directory import __app_name__, __organization__, __version__, config, i18n, settings
+from phone_directory.core import data_folder
 from phone_directory.i18n import tr
-from phone_directory.ui.widgets import apply_layout_direction
+from phone_directory.ui.widgets import apply_language
 
 logger = logging.getLogger(__name__)
 
@@ -133,7 +134,7 @@ def create_application(argv: list[str] | None = None) -> QApplication:
     app.setApplicationName(__app_name__)
     app.setApplicationVersion(__version__)
     app.setOrganizationName(__organization__)
-    apply_layout_direction()
+    apply_language()
 
     # Native look on Windows, Fusion everywhere else.
     available = {key.lower(): key for key in QStyleFactory.keys()}
@@ -163,7 +164,7 @@ def main() -> int:
             return 0
 
     try:
-        config.prepare_data_folder()
+        data_folder.prepare()
     except OSError:
         logger.exception("Could not create the data folder")
 
