@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [1.2.1] - Unreleased
+## [1.2.1] - 2026-12-30
 
 ### Added
 - The sample contacts can be removed: while importing your first file, or from the **⋯** menu.
